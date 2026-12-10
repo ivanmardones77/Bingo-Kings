@@ -117,6 +117,47 @@ export interface PlayerProfile {
   lastClaimDate: string | null;
   freePowerTokens: number;
   loadout: PowerUpId[]; // 3 selected power-ups
+  clanId?: string | null;
+}
+
+export type ClanEmblemId = 'dragon' | 'lion' | 'iron' | 'raven' | 'griffin' | 'crown';
+
+export interface ClanMember {
+  id: string;
+  name: string;
+  avatarId: string;
+  role: 'Maestre' | 'Capitán' | 'Caballero';
+  donatedGold: number;
+  weeklyWarPoints: number;
+  isPlayer?: boolean;
+}
+
+export interface ClanActivity {
+  id: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface MedievalClan {
+  id: string;
+  name: string;
+  tag: string;
+  motto: string;
+  emblemId: ClanEmblemId;
+  level: number;
+  treasuryGold: number;
+  warPoints: number;
+  warWins: number;
+  maxMembers: number;
+  members: ClanMember[];
+  activities: ClanActivity[];
+}
+
+export interface ClanWarState {
+  weekLabel: string;
+  endsAtMs: number;
+  playerClanId: string | null;
+  clans: MedievalClan[];
 }
 
 export interface LeaderboardEntry {

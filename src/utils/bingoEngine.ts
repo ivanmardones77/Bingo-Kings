@@ -5,6 +5,7 @@ import {
   BingoLetter,
   BingoPattern,
   CalledBall,
+  ClanEmblemId,
   DailyRewardDay,
   LeaderboardEntry,
   PlayerProfile,
@@ -163,6 +164,60 @@ export const AVATARS = [
   { id: 'star', label: 'Archimago', bg: 'from-sky-400 to-indigo-700', symbol: '🔮' },
   { id: 'gem', label: 'Paladín', bg: 'from-emerald-400 to-teal-700', symbol: '🛡️' },
   { id: 'rocket', label: 'Fénix', bg: 'from-violet-500 to-purple-800', symbol: '🔥' },
+];
+
+export const CLAN_EMBLEMS: Record<
+  ClanEmblemId,
+  { id: ClanEmblemId; label: string; symbol: string; bg: string; border: string }
+> = {
+  dragon: {
+    id: 'dragon',
+    label: 'Dragón Carmesí',
+    symbol: '🐉',
+    bg: 'from-rose-600 to-red-950',
+    border: 'border-rose-400/60',
+  },
+  lion: {
+    id: 'lion',
+    label: 'León Dorado',
+    symbol: '🦁',
+    bg: 'from-amber-400 to-amber-800',
+    border: 'border-amber-300/70',
+  },
+  iron: {
+    id: 'iron',
+    label: 'Bastión de Hierro',
+    symbol: '🛡️',
+    bg: 'from-stone-500 to-stone-900',
+    border: 'border-stone-300/50',
+  },
+  raven: {
+    id: 'raven',
+    label: 'Cuervo de Obsidiana',
+    symbol: '🦅',
+    bg: 'from-violet-600 to-indigo-950',
+    border: 'border-violet-400/55',
+  },
+  griffin: {
+    id: 'griffin',
+    label: 'Forja del Grifo',
+    symbol: '⚔️',
+    bg: 'from-emerald-500 to-teal-900',
+    border: 'border-emerald-300/60',
+  },
+  crown: {
+    id: 'crown',
+    label: 'Corona Real',
+    symbol: '👑',
+    bg: 'from-yellow-300 to-orange-700',
+    border: 'border-yellow-200/70',
+  },
+};
+
+export const CLAN_WAR_REWARDS = [
+  { rank: '1.º Puesto', goldBonus: 1500, trophiesBonus: 120, sealTokens: 4 },
+  { rank: '2.º – 3.º Puesto', goldBonus: 800, trophiesBonus: 60, sealTokens: 2 },
+  { rank: '4.º – 6.º Puesto', goldBonus: 350, trophiesBonus: 25, sealTokens: 1 },
 ];
 
 export const DAILY_REWARDS: DailyRewardDay[] = [

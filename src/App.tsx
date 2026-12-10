@@ -31,6 +31,8 @@ import {
   BingoCell,
   BingoPattern,
   CalledBall,
+  ClanEmblemId,
+  ClanWarState,
   DailyRewardDay,
   FloatingScore,
   GamePhase,
@@ -43,6 +45,7 @@ import {
 import {
   ARENA_MODES,
   AVATARS,
+  CLAN_EMBLEMS,
   POWERUP_CATALOG,
   RIVAL_POOL,
   cloneCard,
@@ -64,6 +67,7 @@ import { BingoBall3D } from './components/BingoBall3D';
 import { RivalPanel } from './components/RivalPanel';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
+import { ClanModal } from './components/ClanModal';
 
 interface RoundSummary {
   won: boolean;
@@ -79,6 +83,8 @@ interface RoundSummary {
   xpEarned: number;
   endedByBlackout: boolean;
   wasPvp: boolean;
+  clanWarPointsEarned?: number;
+  clanTag?: string;
 }
 
 interface CursedAlert {
@@ -106,6 +112,16 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showDailyRewards, setShowDailyRewards] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showClansModal, setShowClansModal] = useState(false);
+
+  // Medieval Clans & Weekly Clan War State
+  const [clansLoading, setClansLoading] = useState(true);
+  const [clanWarState, setClanWarState] = useState<ClanWarState>({
+    weekLabel: 'Guerra de la Corona',
+    endsAtMs: Date.now() + 5 * 86400000,
+    playerClanId: null,
+    clans: [],
+  });
 
   // Lobby & Matchmaking config
   const [arenaMode, setArenaMode] = useState<ArenaMode>('classic');
@@ -204,6 +220,180 @@ export default function App() {
       }),
     }).catch(() => {});
   }, []);
+
+  const refreshClanWar = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/clans?clientId=${encodeURIComponent(profile.clientId)}`);
+      const data = await res.json();
+      if (Array.isArray(data?.clans)) {
+        // Reconcile saved localStorage clanId if server restarted
+        if (!data.playerClanId && profile.clanId) {
+          const exists = data.clans.some((c: { id: string }) => c.id === profile.clanId);
+          if (exists) {
+            const joinRes = await fetch('/api/clans/join', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                clientId: profile.clientId,
+                playerName: profile.name,
+                avatarId: profile.avatarId,
+                clanId: profile.clanId,
+              }),
+            });
+            const joined = await joinRes.json();
+            if (Array.isArray(joined?.clans)) {
+              setClanWarState({
+                weekLabel: joined.weekLabel,
+                endsAtMs: joined.endsAtMs,
+                playerClanId: joined.playerClanId,
+                clans: joined.clans,
+              });
+              return;
+            }
+          }
+        }
+        setClanWarState({
+          weekLabel: data.weekLabel,
+          endsAtMs: data.endsAtMs,
+          playerClanId: data.playerClanId,
+          clans: data.clans,
+        });
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      setClansLoading(false);
+    }
+  }, [profile.avatarId, profile.clanId, profile.clientId, profile.name]);
+
+  useEffect(() => {
+    refreshClanWar();
+  }, [refreshClanWar]);
+
+  const handleJoinClan = useCallback(
+    async (clanId: string) => {
+      const res = await fetch('/api/clans/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: profile.clientId,
+          playerName: profile.name,
+          avatarId: profile.avatarId,
+          clanId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Error al unirse');
+      soundEngine.playPowerUp();
+      updateProfile((prev) => ({ ...prev, clanId }));
+      setClanWarState({
+        weekLabel: data.weekLabel,
+        endsAtMs: data.endsAtMs,
+        playerClanId: data.playerClanId,
+        clans: data.clans,
+      });
+    },
+    [profile.avatarId, profile.clientId, profile.name, updateProfile]
+  );
+
+  const handleLeaveClan = useCallback(async () => {
+    const res = await fetch('/api/clans/leave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientId: profile.clientId,
+        playerName: profile.name,
+      }),
+    });
+    const data = await res.json();
+    updateProfile((prev) => ({ ...prev, clanId: null }));
+    if (Array.isArray(data?.clans)) {
+      setClanWarState({
+        weekLabel: data.weekLabel,
+        endsAtMs: data.endsAtMs,
+        playerClanId: null,
+        clans: data.clans,
+      });
+    }
+  }, [profile.clientId, profile.name, updateProfile]);
+
+  const handleCreateClan = useCallback(
+    async (payload: {
+      name: string;
+      tag: string;
+      motto: string;
+      emblemId: ClanEmblemId;
+    }): Promise<boolean> => {
+      if (profile.coins < 250) return false;
+      try {
+        const res = await fetch('/api/clans/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientId: profile.clientId,
+            playerName: profile.name,
+            avatarId: profile.avatarId,
+            ...payload,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return false;
+        soundEngine.playVictory();
+        updateProfile((prev) => ({
+          ...prev,
+          coins: Math.max(0, prev.coins - 250),
+          clanId: data.playerClanId,
+        }));
+        setClanWarState({
+          weekLabel: data.weekLabel,
+          endsAtMs: data.endsAtMs,
+          playerClanId: data.playerClanId,
+          clans: data.clans,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [profile.avatarId, profile.clientId, profile.coins, profile.name, updateProfile]
+  );
+
+  const handleDonateGold = useCallback(
+    async (amount: number): Promise<boolean> => {
+      const targetClanId = clanWarState.playerClanId || profile.clanId;
+      if (!targetClanId || profile.coins < amount) return false;
+      try {
+        const res = await fetch('/api/clans/donate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientId: profile.clientId,
+            playerName: profile.name,
+            avatarId: profile.avatarId,
+            clanId: targetClanId,
+            amount,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return false;
+        soundEngine.playPowerUp();
+        updateProfile((prev) => ({
+          ...prev,
+          coins: Math.max(0, prev.coins - amount),
+        }));
+        setClanWarState({
+          weekLabel: data.weekLabel,
+          endsAtMs: data.endsAtMs,
+          playerClanId: data.playerClanId,
+          clans: data.clans,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [clanWarState.playerClanId, profile.avatarId, profile.clanId, profile.clientId, profile.coins, profile.name, updateProfile]
+  );
 
   const spawnParticles = useCallback(
     (x: number, y: number, type: ParticleBurstEvent['type']) => {
@@ -417,6 +607,45 @@ export default function App() {
         return next;
       });
 
+      const activeClanId = clanWarState.playerClanId || profile.clanId;
+      const activeClan = activeClanId
+        ? clanWarState.clans.find((c) => c.id === activeClanId)
+        : undefined;
+      const clanWarPointsEarned = activeClan
+        ? won
+          ? (wasPvp ? 220 : 180) + finalPatterns.length * 35
+          : draw
+          ? 100
+          : 65
+        : undefined;
+
+      if (activeClanId && clanWarPointsEarned) {
+        fetch('/api/clans/war-score', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientId: profile.clientId,
+            playerName: profile.name,
+            avatarId: profile.avatarId,
+            clanId: activeClanId,
+            points: clanWarPointsEarned,
+            won,
+          }),
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (Array.isArray(data?.clans)) {
+              setClanWarState({
+                weekLabel: data.weekLabel,
+                endsAtMs: data.endsAtMs,
+                playerClanId: data.playerClanId,
+                clans: data.clans,
+              });
+            }
+          })
+          .catch(() => {});
+      }
+
       setRoundSummary({
         won,
         draw,
@@ -431,10 +660,22 @@ export default function App() {
         xpEarned,
         endedByBlackout,
         wasPvp,
+        clanWarPointsEarned,
+        clanTag: activeClan?.tag,
       });
       setPhase('ROUND_OVER');
     },
-    [profile.winStreak, spawnParticles, syncProfileToServer]
+    [
+      clanWarState.clans,
+      clanWarState.playerClanId,
+      profile.avatarId,
+      profile.clanId,
+      profile.clientId,
+      profile.name,
+      profile.winStreak,
+      spawnParticles,
+      syncProfileToServer,
+    ]
   );
 
   // Close WebSocket cleanly helper
@@ -1368,6 +1609,18 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => {
+                refreshClanWar();
+                setShowClansModal(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
+            >
+              <Shield className="w-4 h-4 text-amber-300" />
+              <span>Clanes</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowDailyRewards(true)}
               className={`px-3 py-1.5 rounded-xl border border-b-[3px] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                 hasUnclaimedDaily
@@ -1714,6 +1967,57 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {/* Medieval Brotherhood & Weekly Clan War Card */}
+              {(() => {
+                const currentClanId = clanWarState.playerClanId || profile.clanId;
+                const myClan = clanWarState.clans.find((c) => c.id === currentClanId);
+                const myRank = myClan
+                  ? clanWarState.clans.findIndex((c) => c.id === myClan.id) + 1
+                  : null;
+                const emblem = myClan
+                  ? CLAN_EMBLEMS[myClan.emblemId] || CLAN_EMBLEMS.lion
+                  : null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      refreshClanWar();
+                      setShowClansModal(true);
+                    }}
+                    className="w-full rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.7)] text-left transition-all active:translate-y-[1px] group"
+                  >
+                    <div className="rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-4 flex items-center justify-between gap-3 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12)]">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 border ${
+                            emblem
+                              ? `bg-gradient-to-br ${emblem.bg} ${emblem.border}`
+                              : 'bg-[#09070B] border-amber-400/25'
+                          }`}
+                        >
+                          {emblem ? emblem.symbol : <Shield className="w-5 h-5 text-amber-300" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-display font-black text-sm text-[#FAF3E0] truncate group-hover:text-amber-200 transition-colors">
+                            {myClan
+                              ? `[${myClan.tag}] ${myClan.name}`
+                              : 'Clanes Medievales · Guerras Semanales'}
+                          </div>
+                          <div className="text-xs text-stone-300 mt-0.5 truncate">
+                            {myClan
+                              ? `Puesto #${myRank} · ${myClan.warPoints.toLocaleString('es-ES')} pts guerra · Nv. ${myClan.level}`
+                              : 'Únete a una Hermandad, dona oro y conquista el botín'}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="px-3 py-1.5 rounded-xl bg-[#09070B] border border-amber-400/30 text-xs font-display font-bold text-amber-300 whitespace-nowrap shrink-0">
+                        {myClan ? 'Bastión' : 'Explorar'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })()}
 
               {/* Daily Treasure & Hall of Legends Shortcuts */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2289,6 +2593,14 @@ export default function App() {
                       🏆 · +{roundSummary.coinsEarned} oro
                     </span>
                   </div>
+                  {roundSummary.clanWarPointsEarned && roundSummary.clanTag && (
+                    <div className="flex justify-between font-bold text-amber-200">
+                      <span>Gloria para [{roundSummary.clanTag}]</span>
+                      <span className="font-mono-tabular">
+                        +{roundSummary.clanWarPointsEarned} pts guerra
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 relative z-10">
@@ -2324,6 +2636,19 @@ export default function App() {
         <LeaderboardModal
           profile={profile}
           onClose={() => setShowLeaderboard(false)}
+        />
+      )}
+
+      {showClansModal && (
+        <ClanModal
+          profile={profile}
+          warState={clanWarState}
+          loading={clansLoading}
+          onJoinClan={handleJoinClan}
+          onLeaveClan={handleLeaveClan}
+          onCreateClan={handleCreateClan}
+          onDonateGold={handleDonateGold}
+          onClose={() => setShowClansModal(false)}
         />
       )}
 
