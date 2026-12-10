@@ -192,6 +192,7 @@ export function BingoCard({
                 return (
                   <button
                     key={cellKey}
+                    data-cell-key={cellKey}
                     type="button"
                     disabled={isLocked && !canWildTarget && !isSkillCell && !hasInk && !hasIce}
                     onClick={(e) => onCellClick(rIdx, cIdx, e)}
@@ -208,6 +209,15 @@ export function BingoCard({
                       cell.wrongShake ? 'animate-shake !bg-rose-950 !text-rose-200 !ring-2 !ring-rose-400' : ''
                     }`}
                   >
+                    {cell.justMarked && !cell.isFree && (
+                      <img
+                        src={GAME_ASSETS.fxRunicSparkle}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-3 w-[calc(100%+24px)] h-[calc(100%+24px)] object-cover mix-blend-screen z-20 animate-rune-flash"
+                      />
+                    )}
                     {/* Custom Nano Banana Dark Sapphire & Gold-Bevel Tile Surface */}
                     {showEnamelTexture && (
                       <img

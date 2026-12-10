@@ -1,4 +1,5 @@
 import {
+  ActiveRelicBonuses,
   ArenaMeta,
   ArenaMode,
   BingoCell,
@@ -8,9 +9,11 @@ import {
   ClanEmblemId,
   DailyRewardDay,
   LeaderboardEntry,
+  MythicRelicMeta,
   PlayerProfile,
   PowerUpId,
   PowerUpMeta,
+  RelicId,
   RivalProfile,
 } from '../types/game';
 
@@ -220,6 +223,92 @@ export const CLAN_WAR_REWARDS = [
   { rank: '4.º – 6.º Puesto', goldBonus: 350, trophiesBonus: 25, sealTokens: 1 },
 ];
 
+export const MYTHIC_RELICS: MythicRelicMeta[] = [
+  {
+    id: 'chalice',
+    name: 'Cáliz de Éter Arcano',
+    effectDesc: '+25% velocidad de maná, +1.4⚡/s pasivo y +10⚡ inicial.',
+    manaSpeedMult: 1.25,
+    passiveManaPerSec: 1.4,
+    scoreBonusMult: 1.0,
+    perfectWindowBonusMs: 0,
+    cursedBonusMult: 1.0,
+    bingoBonusMult: 1.0,
+    startManaBonus: 10,
+    imageKey: 'relicChalice',
+    accentClass: 'text-cyan-300',
+  },
+  {
+    id: 'crown',
+    name: 'Corona de Brasas',
+    effectDesc: '+20% puntos en marcados y +15% bonificación al cantar Bingo.',
+    manaSpeedMult: 1.0,
+    passiveManaPerSec: 0.4,
+    scoreBonusMult: 1.2,
+    perfectWindowBonusMs: 0,
+    cursedBonusMult: 1.0,
+    bingoBonusMult: 1.15,
+    startManaBonus: 0,
+    imageKey: 'relicCrown',
+    accentClass: 'text-rose-300',
+  },
+  {
+    id: 'hourglass',
+    name: 'Reloj Cronorrúnico',
+    effectDesc: '+15% velocidad de maná, +1.0⚡/s, +10% puntos y +450ms en ¡PERFECTO!.',
+    manaSpeedMult: 1.15,
+    passiveManaPerSec: 1.0,
+    scoreBonusMult: 1.1,
+    perfectWindowBonusMs: 450,
+    cursedBonusMult: 1.0,
+    bingoBonusMult: 1.0,
+    startManaBonus: 5,
+    imageKey: 'relicHourglass',
+    accentClass: 'text-amber-300',
+  },
+  {
+    id: 'phoenix',
+    name: 'Sello del Fénix',
+    effectDesc: '+35% puntos en Orbes Malditos, +20% en Bingos y +8% velocidad de maná.',
+    manaSpeedMult: 1.08,
+    passiveManaPerSec: 0.6,
+    scoreBonusMult: 1.08,
+    perfectWindowBonusMs: 0,
+    cursedBonusMult: 1.35,
+    bingoBonusMult: 1.2,
+    startManaBonus: 5,
+    imageKey: 'relicPhoenix',
+    accentClass: 'text-orange-300',
+  },
+];
+
+export function getActiveRelicBonuses(relicIds?: RelicId[]): ActiveRelicBonuses {
+  const ids = Array.isArray(relicIds) ? relicIds : [];
+  const bonuses: ActiveRelicBonuses = {
+    manaSpeedMult: 1,
+    passiveManaPerSec: 0,
+    scoreBonusMult: 1,
+    perfectWindowBonusMs: 0,
+    cursedBonusMult: 1,
+    bingoBonusMult: 1,
+    startManaBonus: 0,
+  };
+
+  for (const id of ids) {
+    const relic = MYTHIC_RELICS.find((r) => r.id === id);
+    if (!relic) continue;
+    bonuses.manaSpeedMult += relic.manaSpeedMult - 1;
+    bonuses.passiveManaPerSec += relic.passiveManaPerSec;
+    bonuses.scoreBonusMult += relic.scoreBonusMult - 1;
+    bonuses.perfectWindowBonusMs += relic.perfectWindowBonusMs;
+    bonuses.cursedBonusMult += relic.cursedBonusMult - 1;
+    bonuses.bingoBonusMult += relic.bingoBonusMult - 1;
+    bonuses.startManaBonus += relic.startManaBonus;
+  }
+
+  return bonuses;
+}
+
 export const DAILY_REWARDS: DailyRewardDay[] = [
   { day: 1, label: 'Día 1', coins: 150, tokens: 1, trophies: 10 },
   { day: 2, label: 'Día 2', coins: 250, tokens: 1, trophies: 15 },
@@ -428,6 +517,7 @@ function generateClientId(): string {
 }
 
 export function loadPlayerProfile(): PlayerProfile {
+  const validRelicIds = new Set<RelicId>(['chalice', 'crown', 'hourglass', 'phoenix']);
   const defaults: PlayerProfile = {
     clientId: generateClientId(),
     name: 'Jugador Pro',
@@ -443,6 +533,7 @@ export function loadPlayerProfile(): PlayerProfile {
     lastClaimDate: null,
     freePowerTokens: 2,
     loadout: ['wild', 'freeze', 'shield'],
+    equippedRelics: ['chalice', 'crown'],
   };
   try {
     const raw = localStorage.getItem('bingo75_profile');
@@ -451,6 +542,9 @@ export function loadPlayerProfile(): PlayerProfile {
       return defaults;
     }
     const parsed = JSON.parse(raw);
+    const parsedRelics = Array.isArray(parsed.equippedRelics)
+      ? (parsed.equippedRelics as RelicId[]).filter((r) => validRelicIds.has(r)).slice(0, 2)
+      : defaults.equippedRelics;
     const merged: PlayerProfile = {
       ...defaults,
       ...parsed,
@@ -459,6 +553,8 @@ export function loadPlayerProfile(): PlayerProfile {
         Array.isArray(parsed.loadout) && parsed.loadout.length === 3
           ? parsed.loadout
           : defaults.loadout,
+      equippedRelics:
+        parsedRelics && parsedRelics.length > 0 ? parsedRelics : defaults.equippedRelics,
     };
     return merged;
   } catch {

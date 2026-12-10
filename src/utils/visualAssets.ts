@@ -8,4 +8,11 @@ export const GAME_ASSETS = {
   bingoCardFrame: '/src/assets/images/medieval_card_frame_1796934008270.jpg',
   bingoTileEnamel: '/src/assets/images/medieval_tile_slate_1796934008993.jpg',
   bingoFreeEmblem: '/src/assets/images/medieval_free_crest_1796934009105.jpg',
+  relicChalice: '/src/assets/images/relic_chalice_mana_1796934712934.jpg',
+  relicCrown: '/src/assets/images/relic_dragon_crown_1796934713225.jpg',
+  relicHourglass: '/src/assets/images/relic_hourglass_rune_1796934713379.jpg',
+  relicPhoenix: '/src/assets/images/relic_phoenix_aegis_1796934713860.jpg',
+  splashHero: '/src/assets/images/medieval_splash_hero_1796935334376.jpg',
+  fxRunicSparkle: '/src/assets/images/fx_runic_sparkle_1796935333666.jpg',
+  fxParchmentGlyphs: '/src/assets/images/fx_parchment_glyphs_1796935334543.jpg',
 } as const;

@@ -102,6 +102,33 @@ export interface RivalState {
   isHumanPvp?: boolean;
 }
 
+export type RelicId = 'chalice' | 'crown' | 'hourglass' | 'phoenix';
+
+export interface MythicRelicMeta {
+  id: RelicId;
+  name: string;
+  effectDesc: string;
+  manaSpeedMult: number;
+  passiveManaPerSec: number;
+  scoreBonusMult: number;
+  perfectWindowBonusMs: number;
+  cursedBonusMult: number;
+  bingoBonusMult: number;
+  startManaBonus: number;
+  imageKey: 'relicChalice' | 'relicCrown' | 'relicHourglass' | 'relicPhoenix';
+  accentClass: string;
+}
+
+export interface ActiveRelicBonuses {
+  manaSpeedMult: number;
+  passiveManaPerSec: number;
+  scoreBonusMult: number;
+  perfectWindowBonusMs: number;
+  cursedBonusMult: number;
+  bingoBonusMult: number;
+  startManaBonus: number;
+}
+
 export interface PlayerProfile {
   clientId: string;
   name: string;
@@ -117,6 +144,7 @@ export interface PlayerProfile {
   lastClaimDate: string | null;
   freePowerTokens: number;
   loadout: PowerUpId[]; // 3 selected power-ups
+  equippedRelics?: RelicId[]; // up to 2 passive Mythic Relics
   clanId?: string | null;
 }
 
@@ -184,5 +212,18 @@ export interface ParticleBurstEvent {
   id: number;
   x: number;
   y: number;
-  type: 'perfect' | 'daub' | 'bingo' | 'freeze' | 'skill' | 'cursed' | 'ink';
+  type:
+    | 'perfect'
+    | 'daub'
+    | 'bingo'
+    | 'freeze'
+    | 'skill'
+    | 'cursed'
+    | 'ink'
+    | 'wild'
+    | 'scan'
+    | 'magnet'
+    | 'double'
+    | 'shield'
+    | 'overdrive';
 }

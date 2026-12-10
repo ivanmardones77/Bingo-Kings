@@ -39,6 +39,7 @@ import {
   ParticleBurstEvent,
   PlayerProfile,
   PowerUpId,
+  RelicId,
   RivalState,
   SkillChallenge,
 } from './types/game';
@@ -46,12 +47,14 @@ import {
   ARENA_MODES,
   AVATARS,
   CLAN_EMBLEMS,
+  MYTHIC_RELICS,
   POWERUP_CATALOG,
   RIVAL_POOL,
   cloneCard,
   detectCompletedPatterns,
   generateBallDeck,
   generateBingoCard,
+  getActiveRelicBonuses,
   getLeagueInfo,
   getTodayDateString,
   isNearBingo,
@@ -68,6 +71,7 @@ import { RivalPanel } from './components/RivalPanel';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { ClanModal } from './components/ClanModal';
+import { SplashScreen } from './components/SplashScreen';
 
 interface RoundSummary {
   won: boolean;
@@ -107,6 +111,7 @@ const POWERUP_ICONS: Record<PowerUpId, React.ReactNode> = {
 export default function App() {
   const [profile, setProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
+  const [showSplash, setShowSplash] = useState<boolean>(true);
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -167,6 +172,7 @@ export default function App() {
   const [particles, setParticles] = useState<ParticleBurstEvent[]>([]);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
   const [bingoBurstKey, setBingoBurstKey] = useState<number>(0);
+  const [castingSpellId, setCastingSpellId] = useState<PowerUpId | null>(null);
 
   // Refs
   const wsRef = useRef<WebSocket | null>(null);
@@ -197,6 +203,17 @@ export default function App() {
   const todayStr = getTodayDateString();
   const hasUnclaimedDaily = profile.lastClaimDate !== todayStr;
   const activeArena = ARENA_MODES[arenaMode];
+  const equippedRelicIds = useMemo<RelicId[]>(
+    () =>
+      profile.equippedRelics && profile.equippedRelics.length > 0
+        ? profile.equippedRelics
+        : ['chalice', 'crown'],
+    [profile.equippedRelics]
+  );
+  const relicBonuses = useMemo(
+    () => getActiveRelicBonuses(equippedRelicIds),
+    [equippedRelicIds]
+  );
 
   const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -401,6 +418,41 @@ export default function App() {
       setParticles((prev) => [...prev.slice(-14), { id, x, y, type }]);
     },
     []
+  );
+
+  const spawnCellParticles = useCallback(
+    (row: number, col: number, type: ParticleBurstEvent['type']) => {
+      if (typeof document === 'undefined') return;
+      const el = document.querySelector(`[data-cell-key="${row}-${col}"]`);
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, type);
+    },
+    [spawnParticles]
+  );
+
+  const spawnElementParticles = useCallback(
+    (
+      selector: string,
+      fallbackXRatio: number,
+      fallbackYRatio: number,
+      type: ParticleBurstEvent['type']
+    ) => {
+      if (typeof window === 'undefined') return;
+      const el =
+        typeof document !== 'undefined' ? document.querySelector(selector) : null;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, type);
+      } else {
+        spawnParticles(
+          window.innerWidth * fallbackXRatio,
+          window.innerHeight * fallbackYRatio,
+          type
+        );
+      }
+    },
+    [spawnParticles]
   );
 
   const spawnFloatingText = useCallback(
@@ -765,7 +817,9 @@ export default function App() {
           setCalledBalls([firstBall]);
           setTimeLeftSec(Number(msg.durationSec) || ARENA_MODES[mode].durationSec);
           setScore(0);
-          setEnergy(startWithBoost ? 75 : 30);
+          setEnergy(
+            Math.min(100, (startWithBoost ? 75 : 30) + relicBonuses.startManaBonus)
+          );
           setCombo(0);
           setMaxCombo(0);
           setPerfectDaubs(0);
@@ -881,6 +935,7 @@ export default function App() {
       profile.freePowerTokens,
       profile.name,
       profile.trophies,
+      relicBonuses.startManaBonus,
       showToast,
       updateProfile,
       useTurboStart,
@@ -914,7 +969,9 @@ export default function App() {
     setCalledBalls([]);
     setTimeLeftSec(activeArena.durationSec);
     setScore(0);
-    setEnergy(startWithBoost ? 75 : 30);
+    setEnergy(
+      Math.min(100, (startWithBoost ? 75 : 30) + relicBonuses.startManaBonus)
+    );
     setCombo(0);
     setMaxCombo(0);
     setPerfectDaubs(0);
@@ -947,6 +1004,7 @@ export default function App() {
     arenaMode,
     closeSocket,
     profile.freePowerTokens,
+    relicBonuses.startManaBonus,
     updateProfile,
     useTurboStart,
   ]);
@@ -1000,6 +1058,17 @@ export default function App() {
     }, 1000);
     return () => clearInterval(secTimer);
   }, [isPvpMatch, phase]);
+
+  // Passive Mythic Relic Mana Regeneration (Bot and PvP matches)
+  useEffect(() => {
+    if (phase !== 'PLAYING' || relicBonuses.passiveManaPerSec <= 0) return;
+    const manaTimer = setInterval(() => {
+      setEnergy((en) =>
+        Math.min(100, Number((en + relicBonuses.passiveManaPerSec).toFixed(2)))
+      );
+    }, 1000);
+    return () => clearInterval(manaTimer);
+  }, [phase, relicBonuses.passiveManaPerSec]);
 
   // End Bot Match on Time 0
   useEffect(() => {
@@ -1189,12 +1258,17 @@ export default function App() {
       if (nextClicks >= activeSkill.clicksRequired) {
         soundEngine.playSkillSuccess();
         const mult = now < doubleUntil ? 2 : 1;
-        const bonus = 250 * mult;
+        const bonus = Math.round(250 * mult * relicBonuses.scoreBonusMult);
         setScore((s) => s + bonus);
         setEnergy((en) =>
           Math.min(
             100,
-            en + Math.round((activeSkill.type === 'RAPID_CHARGE' ? 35 : 30) * activeArena.energyMult)
+            en +
+              Math.round(
+                (activeSkill.type === 'RAPID_CHARGE' ? 35 : 30) *
+                  activeArena.energyMult *
+                  relicBonuses.manaSpeedMult
+              )
           )
         );
         spawnParticles(cx, cy, 'skill');
@@ -1232,7 +1306,7 @@ export default function App() {
     if (wildMode) {
       soundEngine.playPowerUp();
       const mult = now < doubleUntil ? 2 : 1;
-      const pts = 180 * mult;
+      const pts = Math.round(180 * mult * relicBonuses.scoreBonusMult);
       setWildMode(false);
       setScore((s) => s + pts);
       setPlayerCard((prev) =>
@@ -1255,7 +1329,7 @@ export default function App() {
     const calledMatch = calledBalls.find((b) => b.number === cell.number);
     if (calledMatch) {
       const elapsed = now - calledMatch.calledAt;
-      const isPerfect = elapsed <= 1250;
+      const isPerfect = elapsed <= 1250 + relicBonuses.perfectWindowBonusMs;
       const isFast = elapsed <= activeArena.ballIntervalMs;
 
       const isCursedHit = cursedAlert && cursedAlert.number === cell.number;
@@ -1266,11 +1340,16 @@ export default function App() {
       const nextCombo = combo + 1;
       const comboMult = nextCombo >= 6 ? 2 : nextCombo >= 3 ? 1.5 : 1;
       const doubleMult = now < doubleUntil ? 2 : 1;
+      const cursedFactor = isCursedHit ? relicBonuses.cursedBonusMult : 1;
 
       const basePts = isCursedHit ? 250 : isPerfect ? 150 : isFast ? 100 : 65;
-      const gainedPts = Math.round(basePts * comboMult * doubleMult);
+      const gainedPts = Math.round(
+        basePts * comboMult * doubleMult * relicBonuses.scoreBonusMult * cursedFactor
+      );
       const rawEnergy = isCursedHit ? 40 : isPerfect ? 24 : isFast ? 16 : 10;
-      const gainedEnergy = Math.round(rawEnergy * activeArena.energyMult);
+      const gainedEnergy = Math.round(
+        rawEnergy * activeArena.energyMult * relicBonuses.manaSpeedMult
+      );
 
       soundEngine.playDaub(nextCombo, isPerfect || Boolean(isCursedHit));
       setScore((s) => s + gainedPts);
@@ -1340,7 +1419,10 @@ export default function App() {
 
     const now = Date.now();
     const mult = now < doubleUntil ? 2 : 1;
-    const totalBonus = unclaimedPatterns.reduce((acc, p) => acc + p.points * mult, 0);
+    const totalBonus = unclaimedPatterns.reduce(
+      (acc, p) => acc + Math.round(p.points * mult * relicBonuses.bingoBonusMult),
+      0
+    );
 
     soundEngine.playBingo();
     const rect = e.currentTarget.getBoundingClientRect();
@@ -1352,7 +1434,9 @@ export default function App() {
 
     setClaimedPatterns(newClaimed);
     setScore(newScore);
-    setEnergy((en) => Math.min(100, en + 25));
+    setEnergy((en) =>
+      Math.min(100, en + Math.round(25 * relicBonuses.manaSpeedMult))
+    );
 
     const hasBlackout = unclaimedPatterns.some((p) => p.id === 'blackout');
     if (hasBlackout) {
@@ -1375,11 +1459,29 @@ export default function App() {
   };
 
   // Activate one of the 8 Power-Ups
-  const activatePowerUp = (id: PowerUpId) => {
+  const activatePowerUp = (
+    id: PowerUpId,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (phase !== 'PLAYING') return;
     const meta = POWERUP_CATALOG.find((p) => p.id === id);
     if (!meta) return;
     const now = Date.now();
+
+    const triggerCastVisuals = (burstType: ParticleBurstEvent['type']) => {
+      setCastingSpellId(id);
+      setTimeout(() => {
+        setCastingSpellId((cur) => (cur === id ? null : cur));
+      }, 420);
+      if (e?.currentTarget) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        spawnParticles(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+          burstType
+        );
+      }
+    };
 
     if (id === 'wild') {
       if (wildMode) {
@@ -1387,24 +1489,28 @@ export default function App() {
         return;
       }
       if (energy < meta.cost) return;
-      setEnergy((e) => e - meta.cost);
+      setEnergy((en) => en - meta.cost);
       setWildMode(true);
-      soundEngine.playPowerUp();
+      soundEngine.playSpellCast('wild');
+      triggerCastVisuals('wild');
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'wild');
       return;
     }
 
     if (energy < meta.cost) return;
-    setEnergy((e) => e - meta.cost);
+    setEnergy((en) => en - meta.cost);
+    soundEngine.playSpellCast(id);
+    triggerCastVisuals(id);
 
     if (id === 'scan') {
       setScanUntil(now + 6000);
-      soundEngine.playPowerUp();
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'scan');
       const missed = playerCard
         .flat()
         .find((c) => !c.marked && calledNumberSet.has(c.number));
       if (missed) {
         const mult = now < doubleUntil ? 2 : 1;
-        const pts = 110 * mult;
+        const pts = Math.round(110 * mult * relicBonuses.scoreBonusMult);
         setScore((s) => s + pts);
         setPlayerCard((prev) =>
           prev.map((r, rI) =>
@@ -1415,10 +1521,11 @@ export default function App() {
             )
           )
         );
+        spawnCellParticles(missed.row, missed.col, 'daub');
         spawnFloatingText(missed.row, missed.col, `+${pts} RAYO`, 'text-sky-300');
       }
     } else if (id === 'magnet') {
-      soundEngine.playPowerUp();
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'magnet');
       // Find column with most marked cells that still has called unmarked cells
       let bestCol = -1;
       let bestScore = -1;
@@ -1439,7 +1546,8 @@ export default function App() {
           .filter((x) => !x.marked && calledNumberSet.has(x.number))
           .slice(0, 2);
         const mult = now < doubleUntil ? 2 : 1;
-        setScore((s) => s + toMark.length * 125 * mult);
+        const perCellPts = Math.round(125 * mult * relicBonuses.scoreBonusMult);
+        setScore((s) => s + toMark.length * perCellPts);
         setPlayerCard((prev) =>
           prev.map((r) =>
             r.map((c) =>
@@ -1449,17 +1557,18 @@ export default function App() {
             )
           )
         );
-        toMark.forEach((t) =>
-          spawnFloatingText(t.row, t.col, '+IMÁN', 'text-violet-300')
-        );
+        toMark.forEach((t) => {
+          spawnCellParticles(t.row, t.col, 'perfect');
+          spawnFloatingText(t.row, t.col, '+IMÁN', 'text-violet-300');
+        });
       } else {
         showToast('Imán activado · Sin bolas pendientes en columnas');
       }
     } else if (id === 'double') {
       setDoubleUntil(now + 10000);
-      soundEngine.playPowerUp();
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'double');
+      showToast('¡Furia ×2 activa durante 10s!');
     } else if (id === 'freeze') {
-      soundEngine.playFreeze();
       if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'send_attack', attackType: 'freeze' }));
       }
@@ -1472,11 +1581,8 @@ export default function App() {
             }
           : prev
       );
-      if (typeof window !== 'undefined') {
-        spawnParticles(window.innerWidth * 0.78, window.innerHeight * 0.35, 'freeze');
-      }
+      spawnElementParticles('[data-rival-panel]', 0.78, 0.35, 'freeze');
     } else if (id === 'ink') {
-      soundEngine.playPowerUp();
       if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'send_attack', attackType: 'ink' }));
       }
@@ -1489,29 +1595,29 @@ export default function App() {
             }
           : prev
       );
-      if (typeof window !== 'undefined') {
-        spawnParticles(window.innerWidth * 0.78, window.innerHeight * 0.35, 'ink');
-      }
+      spawnElementParticles('[data-rival-panel]', 0.78, 0.35, 'ink');
     } else if (id === 'shield') {
-      soundEngine.playShieldBlock();
       setShieldUntil(now + 10000);
       // Immediately clear any ink or ice hazards on player's board!
       setPlayerCard((prev) =>
         prev.map((r) => r.map((c) => ({ ...c, inkHitsLeft: 0, iceHitsLeft: 0 })))
       );
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'shield');
       showToast('¡Égida de Hierro activa 10s! Tabla purificada');
     } else if (id === 'overdrive') {
-      soundEngine.playPowerUp();
       const mult = now < doubleUntil ? 2 : 1;
-      setScore((s) => s + 250 * mult);
+      const pts = Math.round(250 * mult * relicBonuses.scoreBonusMult);
+      setScore((s) => s + pts);
       setCombo((c) => c + 2);
       setMaxCombo((m) => Math.max(m, combo + 2));
-      showToast(`¡Golpe de Asedio! +${250 * mult} pts y +2 Combo`);
+      spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'overdrive');
+      showToast(`¡Golpe de Asedio! +${pts} pts y +2 Combo`);
     }
   };
 
   // Toggle loadout skill (keep exactly 3 equipped)
   const toggleLoadoutSkill = (id: PowerUpId) => {
+    soundEngine.playGrimoireEquip();
     updateProfile((prev) => {
       if (prev.loadout.includes(id)) {
         if (prev.loadout.length <= 1) return prev;
@@ -1520,6 +1626,24 @@ export default function App() {
       const next = [...prev.loadout, id];
       if (next.length > 3) next.shift();
       return { ...prev, loadout: next };
+    });
+  };
+
+  // Toggle Mythic Relic (keep 1 to 2 equipped)
+  const toggleRelic = (id: RelicId) => {
+    soundEngine.playPowerUp();
+    updateProfile((prev) => {
+      const current: RelicId[] =
+        prev.equippedRelics && prev.equippedRelics.length > 0
+          ? prev.equippedRelics
+          : ['chalice', 'crown'];
+      if (current.includes(id)) {
+        if (current.length <= 1) return prev;
+        return { ...prev, equippedRelics: current.filter((x) => x !== id) };
+      }
+      const next = [...current, id];
+      if (next.length > 2) next.shift();
+      return { ...prev, equippedRelics: next };
     });
   };
 
@@ -1560,6 +1684,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
+      {showSplash && (
+        <SplashScreen
+          onEnter={() => setShowSplash(false)}
+          muted={muted}
+          onToggleMute={() => setMuted(soundEngine.toggleMute())}
+        />
+      )}
+
       {/* Medieval Torchlit Colosseum Backdrop + Warm Obsidian Scrim */}
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
@@ -1592,8 +1724,8 @@ export default function App() {
             <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 border-b-[3px] border-amber-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_4px_12px_rgba(217,119,6,0.45)] flex items-center justify-center font-display font-black text-stone-950 text-sm transition-transform group-hover:scale-105">
               75
             </span>
-            <span className="font-display text-lg sm:text-xl font-black tracking-tight text-[#FAF3E0] drop-shadow">
-              Bingo Blitz <span className="text-amber-300">75</span>
+            <span className="font-display text-lg sm:text-xl font-black tracking-wide text-[#FAF3E0] drop-shadow">
+              BINGO <span className="text-amber-300">KINGS</span>
             </span>
           </button>
 
@@ -1826,6 +1958,105 @@ export default function App() {
                             </div>
                             <div className="text-[11px] text-stone-300/85 leading-tight mt-0.5">
                               {skill.shortDesc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Passive Mythic Relics Showcase & Selector */}
+              <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+                <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="font-display font-black text-base text-[#FAF3E0] drop-shadow flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-amber-300" />
+                        <span>Reliquias Míticas Pasivas</span>
+                      </h2>
+                      <p className="text-xs text-stone-300">
+                        Equipa hasta 2 reliquias sagradas · Activas todo el combate
+                      </p>
+                    </div>
+                    <span className="rounded-xl bg-[#09070B] border border-amber-400/35 px-3 py-1 font-mono-tabular font-black text-xs text-amber-300 shadow-[inset_0_2px_5px_rgba(0,0,0,0.8)] shrink-0">
+                      {equippedRelicIds.length}/2 equipadas
+                    </span>
+                  </div>
+
+                  {/* Active Combined Bonuses Strip */}
+                  <div className="mb-3.5 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-display font-bold text-amber-200">
+                      Aura Pasiva Activa:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular font-black">
+                      <span className="text-cyan-300">
+                        Vel. Maná ×{relicBonuses.manaSpeedMult.toFixed(2)}
+                      </span>
+                      <span className="text-emerald-300">
+                        +{relicBonuses.passiveManaPerSec.toFixed(1)}⚡/s
+                      </span>
+                      <span className="text-amber-300">
+                        +{Math.round((relicBonuses.scoreBonusMult - 1) * 100)}% Puntos
+                      </span>
+                      {relicBonuses.bingoBonusMult > 1 && (
+                        <span className="text-rose-300">
+                          +{Math.round((relicBonuses.bingoBonusMult - 1) * 100)}% Bingo
+                        </span>
+                      )}
+                      {relicBonuses.startManaBonus > 0 && (
+                        <span className="text-sky-300">
+                          +{relicBonuses.startManaBonus}⚡ inicial
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {MYTHIC_RELICS.map((relic) => {
+                      const equipped = equippedRelicIds.includes(relic.id);
+                      return (
+                        <button
+                          key={relic.id}
+                          type="button"
+                          onClick={() => toggleRelic(relic.id)}
+                          className={`rounded-2xl p-3 text-left transition-all flex items-center gap-3 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                            equipped
+                              ? 'bg-gradient-to-b from-amber-400/25 via-amber-700/20 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_8px_18px_rgba(217,119,6,0.28),inset_0_1px_2px_rgba(255,235,190,0.28)]'
+                              : 'bg-gradient-to-b from-[#261E2B] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-300 hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
+                          }`}
+                        >
+                          <div
+                            className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl p-[2px] shrink-0 ${
+                              equipped
+                                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-800 shadow-[0_0_16px_rgba(251,191,36,0.4)]'
+                                : 'bg-stone-700/50'
+                            }`}
+                          >
+                            <div className="w-full h-full rounded-[10px] overflow-hidden bg-[#09070B]">
+                              <img
+                                src={GAME_ASSETS[relic.imageKey]}
+                                alt={relic.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                                {relic.name}
+                              </span>
+                              {equipped && (
+                                <span className="text-[10px] font-display font-black text-stone-950 bg-amber-300 px-1.5 py-0.5 rounded-md shrink-0">
+                                  EQUIPADA
+                                </span>
+                              )}
+                            </div>
+                            <div className={`text-[11px] font-medium leading-snug mt-1 ${relic.accentClass}`}>
+                              {relic.effectDesc}
                             </div>
                           </div>
                         </button>
@@ -2225,6 +2456,38 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* Visible Equipped Mythic Relics Medallions */}
+                  <div className="rounded-xl bg-[#09070B] border border-amber-400/25 px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex items-center gap-2.5">
+                    <div className="flex items-center -space-x-1.5 shrink-0">
+                      {equippedRelicIds.map((rId) => {
+                        const relic = MYTHIC_RELICS.find((r) => r.id === rId);
+                        if (!relic) return null;
+                        return (
+                          <div
+                            key={relic.id}
+                            title={`${relic.name}: ${relic.effectDesc}`}
+                            className="w-8 h-8 rounded-lg p-[1.5px] bg-gradient-to-b from-amber-200 to-amber-700 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
+                          >
+                            <img
+                              src={GAME_ASSETS[relic.imageKey]}
+                              alt={relic.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full rounded-[6px] object-cover"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="leading-tight">
+                      <div className="text-[10px] font-display font-bold text-amber-200/90">
+                        Reliquias
+                      </div>
+                      <div className="text-[11px] font-mono-tabular font-black text-cyan-300 whitespace-nowrap">
+                        +{relicBonuses.passiveManaPerSec.toFixed(1)}⚡/s · +{Math.round((relicBonuses.scoreBonusMult - 1) * 100)}% pts
+                      </div>
+                    </div>
+                  </div>
+
                   {isDoubleActive && (
                     <div className="px-3 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-xs shadow">
                       2× GLORIA · {Math.ceil((doubleUntil - nowMs) / 1000)}s
@@ -2369,15 +2632,40 @@ export default function App() {
                         Maná Rúnico
                       </span>
                       <span className="font-mono-tabular font-black text-amber-300 bg-[#09070B] border border-amber-400/20 px-2.5 py-0.5 rounded-lg">
-                        {energy}/100 ⚡
+                        {Math.floor(energy)}/100 ⚡
                       </span>
                     </div>
 
                     <div className="h-3.5 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 shadow-[0_0_10px_rgba(245,158,11,0.5)] transition-all duration-200"
-                        style={{ width: `${energy}%` }}
+                        style={{ width: `${Math.min(100, energy)}%` }}
                       />
+                    </div>
+
+                    {/* Active Relic Synergy Bar */}
+                    <div className="rounded-xl bg-[#09070B] border border-amber-400/20 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {equippedRelicIds.map((rId) => {
+                          const relic = MYTHIC_RELICS.find((r) => r.id === rId);
+                          if (!relic) return null;
+                          return (
+                            <img
+                              key={relic.id}
+                              src={GAME_ASSETS[relic.imageKey]}
+                              alt={relic.name}
+                              referrerPolicy="no-referrer"
+                              className="w-5 h-5 rounded object-cover border border-amber-300/60 shrink-0"
+                            />
+                          );
+                        })}
+                        <span className="font-display font-bold text-amber-200 truncate">
+                          Sintonía Mítica
+                        </span>
+                      </div>
+                      <span className="font-mono-tabular font-bold text-cyan-300 shrink-0">
+                        +{relicBonuses.passiveManaPerSec.toFixed(1)}⚡/s · ×{relicBonuses.manaSpeedMult.toFixed(2)}
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
@@ -2385,6 +2673,7 @@ export default function App() {
                         const meta = POWERUP_CATALOG.find((p) => p.id === skillId);
                         if (!meta) return null;
                         const isWildActive = skillId === 'wild' && wildMode;
+                        const isCasting = castingSpellId === skillId;
                         const canAfford = energy >= meta.cost || isWildActive;
 
                         return (
@@ -2392,9 +2681,11 @@ export default function App() {
                             key={skillId}
                             type="button"
                             disabled={!canAfford}
-                            onClick={() => activatePowerUp(skillId)}
-                            className={`p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 ${
-                              isWildActive
+                            onClick={(e) => activatePowerUp(skillId, e)}
+                            className={`relative p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 overflow-hidden ${
+                              isCasting
+                                ? 'bg-gradient-to-b from-amber-300/40 via-amber-500/30 to-[#221928] border border-amber-200 border-b-amber-700 text-[#FAF3E0] ring-2 ring-amber-300/80 shadow-[0_0_22px_rgba(251,191,36,0.55)]'
+                                : isWildActive
                                 ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-stone-950 border border-amber-200 border-b-amber-800 shadow-lg'
                                 : canAfford
                                 ? 'bg-gradient-to-b from-[#2B212F] to-[#17121B] hover:from-[#382A3E] hover:to-[#211926] border border-amber-300/45 border-b-[#070509] text-[#FAF3E0] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)]'
@@ -2425,7 +2716,7 @@ export default function App() {
               </div>
 
               {/* CENTER: 5x5 Runic War Tablet */}
-              <div className="lg:col-span-5 flex flex-col gap-3">
+              <div className="lg:col-span-5 flex flex-col gap-3" data-bingo-board>
                 <BingoCard
                   card={playerCard}
                   calledNumbers={calledNumberSet}
@@ -2464,7 +2755,9 @@ export default function App() {
 
               {/* RIGHT: Rival War Banner & Claimed Bingos */}
               <div className="lg:col-span-3 flex flex-col gap-3.5">
-                <RivalPanel rival={rival} playerScore={score} nowMs={nowMs} />
+                <div data-rival-panel>
+                  <RivalPanel rival={rival} playerScore={score} nowMs={nowMs} />
+                </div>
 
                 <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-emerald-400/45 via-stone-600/40 to-stone-950 shadow-[0_12px_26px_rgba(0,0,0,0.68)]">
                   <div className="rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12)]">
@@ -2601,6 +2894,29 @@ export default function App() {
                       </span>
                     </div>
                   )}
+                  <div className="pt-2 border-t border-amber-400/15 flex items-center justify-between gap-2">
+                    <span className="text-stone-300">Reliquias Activas</span>
+                    <div className="flex items-center gap-1.5">
+                      {equippedRelicIds.map((rId) => {
+                        const relic = MYTHIC_RELICS.find((r) => r.id === rId);
+                        if (!relic) return null;
+                        return (
+                          <span
+                            key={relic.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#16121A] border border-amber-400/25 px-2 py-0.5 text-[11px] font-display font-bold text-amber-200"
+                          >
+                            <img
+                              src={GAME_ASSETS[relic.imageKey]}
+                              alt={relic.name}
+                              referrerPolicy="no-referrer"
+                              className="w-4 h-4 rounded object-cover"
+                            />
+                            <span className="truncate max-w-[110px]">{relic.name}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 relative z-10">
@@ -2674,7 +2990,7 @@ export default function App() {
                     <HelpCircle className="w-4 h-4 text-stone-950" />
                   </div>
                   <h2 className="font-display text-lg font-black text-[#FAF3E0]">
-                    Códice de Batalla · Bingo Blitz 75
+                    Códice de Batalla · BINGO KINGS
                   </h2>
                 </div>
                 <button
