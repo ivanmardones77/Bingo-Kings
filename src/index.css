@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, ui-serif, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0C0A0F;
+    color: #FAF5E8;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes shake-cell {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-shake {
+  animation: shake-cell 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.72); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ball-drop-3d {
+  0% { transform: translateY(-18px) scale(0.55) rotate(-18deg); opacity: 0; }
+  60% { transform: translateY(3px) scale(1.08) rotate(5deg); opacity: 1; }
+  82% { transform: translateY(-2px) scale(0.97) rotate(-2deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+}
+
+.animate-ball-drop-3d {
+  animation: ball-drop-3d 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes float-up {
+  0% { transform: translateY(0) scale(0.9); opacity: 1; }
+  100% { transform: translateY(-28px) scale(1.05); opacity: 0; }
+}
+
+.animate-float-up {
+  animation: float-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes vfx-burst-wave {
+  0% { transform: scale(0.45) rotate(0deg); opacity: 0.95; }
+  60% { transform: scale(1.12) rotate(12deg); opacity: 0.85; }
+  100% { transform: scale(1.38) rotate(24deg); opacity: 0; }
+}
+
+.animate-vfx-burst {
+  animation: vfx-burst-wave 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake,
+  .animate-pop-in,
+  .animate-ball-drop-3d,
+  .animate-float-up,
+  .animate-vfx-burst,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
