@@ -1,3 +1,5 @@
+import {RoyalCard} from './RoyalCard';
+import {equippedDeck} from '../cards/collection';
 import {court,trick,warning} from '../blackjack/conquest';
 import smith from '../assets/royal-collection/smith.webp';
 import archer from '../assets/royal-collection/archer.webp';
@@ -90,14 +92,8 @@ function isRed(suit: Card['suit']): boolean {
 }
 
 function Face({c}:{c?:Card}) {
-  if(!c) return <div className="bjCard back" aria-label="Carta oculta"/>;
-  const x = ['spades','hearts','clubs','diamonds'].indexOf(c.suit);
-  const y = ['A','K','Q','J'].indexOf(c.rank);
-  const label = c.rank+' '+suitMark(c.suit);
-  if(y>=0) return <div role="img" aria-label={label} className="bjCard face" style={{backgroundPosition:(x*256+6)/7.8+'% '+(y*384+8)/11.68+'%'}}/>;
-  return <div className="bjCard paper" aria-label={label} style={{color:isRed(c.suit)?'#831c15':'#241814'}}>
-    <b>{c.rank}<br/>{suitMark(c.suit)}</b><strong>{suitMark(c.suit)}</strong><b>{c.rank}<br/>{suitMark(c.suit)}</b>
-  </div>
+ const rank=c?(c.rank==='A'?14:c.rank==='K'?13:c.rank==='Q'?12:c.rank==='J'?11:Number(c.rank)):undefined;
+ return <RoyalCard className="bjCard" rank={rank} suit={c?['hearts','spades','diamonds','clubs'].indexOf(c.suit):0} hidden={!c}/>;
 }
 function netOf(h:Hand){
   return h.outcome==='blackjack'?1.5*h.bet:h.outcome==='win'?h.bet:h.outcome==='loss'?-h.bet:0
@@ -275,7 +271,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
   const msg=round?.spell==='scan'&&round.shoe[0]&&round.shoe.length===shoe.length
     ? 'Siguiente: '+round.shoe[0].rank+suitMark(round.shoe[0].suit)
     :round?.spell==='shield'&&round.shieldUsed?'Égida usada':round?.spell?spells[round.spell][1]:'';
-  return <main className={'bjRoom'+(arcane?' arcane':'')+(boss?' conquest':'')}>
+  return <main data-card-theme={equippedDeck(profile)} className={'bjRoom'+(arcane?' arcane':'')+(boss?' conquest':'')}>
     <header><button onClick={onExit} disabled={busy}>‹ Lobby</button>
       <strong>Blackjack Kings</strong><button onClick={()=>setShowRules(true)}>Guía ✦</button></header>
     {mapOpen&&<dialog className="courtMap" aria-label="Conquista" ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setMapOpen(false)}>

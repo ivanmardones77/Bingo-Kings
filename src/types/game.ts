@@ -232,6 +232,7 @@ export interface DailyQuestsState {
 }
 
 export interface PlayerProfile {
+  cardCollection?: {owned?:string[];equipped?:string;hands?:number;date?:string;dailyWins?:number};
   clientId: string;
   name: string;
   avatarId: string;

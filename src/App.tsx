@@ -1,3 +1,5 @@
+import {CardBazaar} from './components/CardBazaar';
+import {cardProgress} from './cards/collection';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Zap,
@@ -194,6 +196,7 @@ export default function App() {
   );
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
 
+  const [showCardBazaar,setShowCardBazaar]=useState(false);
   const [gameMode, setGameMode] = useState<'bingo' | 'blackjack' | 'poker'>('bingo');
 
   // Modals
@@ -2613,11 +2616,11 @@ export default function App() {
   const kingdomProgress = adventureSummary(profile);
   const nextCampaignBoss = nextAdventureNode(profile);
 
-  if(gameMode==='poker') return <PokerScreen onExit={home} onFinish={hand=>{
+  if(gameMode==='poker') return <PokerScreen profile={profile} onChange={updateProfile} onExit={home} onFinish={hand=>{
     updateProfile(p=>{
       if(p.matchHistory?.some(m=>m.id===hand.id))return p;
       const won=hand.status==='win',draw=hand.status==='draw',streak=won?p.winStreak+1:0;
-      return {...p,gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
+      return {...p,cardCollection:cardProgress(p,won,getTodayDateString()),gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
         stats:{...(p.stats||DEFAULT_PLAYER_STATS),bestWinStreak:Math.max(p.stats?.bestWinStreak||0,streak)},
         matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Tres reinos · IA',arenaName:'Duelo de Reinos',playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
         dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())};
@@ -2832,6 +2835,7 @@ export default function App() {
             : 'px-4 sm:px-6 py-4 sm:py-6'
         }`}
       >
+        {showCardBazaar&&<CardBazaar profile={profile} onChange={updateProfile} onClose={()=>setShowCardBazaar(false)}/>}
         {/* ================= LOBBY ================= */}
         {phase === 'LOBBY' && (
           <div data-royal-lobby data-rk-kingdom data-hub={lobbySection} className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -2843,7 +2847,7 @@ export default function App() {
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
               {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
-                <h1 id="chooseGame">Elige tu juego</h1>
+                <h1 id="chooseGame">Elige tu juego</h1><button className="rkBazar" onClick={()=>setShowCardBazaar(true)}>♧ Bazar de barajas · Coleccionar y equipar</button>
                 <div className="kingChoices">
                   <button type="button" className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
                     <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>Duelo de Reinos · 4 jugadores</small><span className="kingGo">Jugar al póker →</span></span>
