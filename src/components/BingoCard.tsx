@@ -18,12 +18,15 @@ interface BingoCardProps {
   daubStamp?: DaubStampId;
   isGoldenHour?: boolean;
   calledNumbers: Set<number>;
+  assistNumbers?: Set<number>;
+  activeBallLetter?: BingoLetter | null;
   wildMode: boolean;
   scanActive: boolean;
   shieldActive: boolean;
   cursedBallNumber: number | null;
   lockedUntil: number;
   winningCellKeys: Set<string>;
+  unclaimedWinningCellKeys?: Set<string>;
   nearBingoCellKeys?: Set<string>;
   activeSkill: SkillChallenge | null;
   floatingScores: FloatingScore[];
@@ -66,12 +69,15 @@ export function BingoCard({
   daubStamp = 'classic',
   isGoldenHour = false,
   calledNumbers,
+  assistNumbers,
+  activeBallLetter = null,
   wildMode,
   scanActive,
   shieldActive,
   cursedBallNumber,
   lockedUntil,
   winningCellKeys,
+  unclaimedWinningCellKeys,
   nearBingoCellKeys,
   activeSkill,
   floatingScores,
@@ -149,22 +155,33 @@ export function BingoCard({
 
         {/* Forged Heraldic B-I-N-G-O Header Plaques */}
         <div className={`grid grid-cols-5 gap-1 ${compact ? 'sm:gap-1.5 mb-1' : 'sm:gap-1.5 mb-1 sm:mb-1.5'} relative z-10`}>
-          {BINGO_LETTERS.map((letter) => (
-            <div
-              key={letter}
-              className={`relative rounded-lg sm:rounded-xl ${
-                compact ? 'py-0.5 sm:py-1 text-sm sm:text-base' : 'py-1 sm:py-1.5 text-base sm:text-xl'
-              } text-center font-display font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${HEADER_3D_STYLE[letter]}`}
-            >
+          {BINGO_LETTERS.map((letter) => {
+            const isActiveCol = activeBallLetter === letter;
+            return (
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-1.5 top-0.5 h-1 rounded-full bg-amber-100/30"
-              />
-              <span className="relative z-10 drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)]">
-                {letter}
-              </span>
-            </div>
-          ))}
+                key={letter}
+                className={`relative rounded-lg sm:rounded-xl transition-all duration-200 ${
+                  compact ? 'py-0.5 sm:py-1 text-sm sm:text-base' : 'py-1 sm:py-1.5 text-base sm:text-xl'
+                } text-center font-display font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${
+                  HEADER_3D_STYLE[letter]
+                } ${
+                  isActiveCol
+                    ? 'ring-2 ring-amber-200 brightness-125 -translate-y-0.5 shadow-[0_0_16px_rgba(251,191,36,0.75)]'
+                    : activeBallLetter
+                    ? 'opacity-75'
+                    : ''
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1.5 top-0.5 h-1 rounded-full bg-amber-100/30"
+                />
+                <span className="relative z-10 drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)]">
+                  {letter}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* Recessed Obsidian Iron Grid Bed */}
@@ -175,8 +192,10 @@ export function BingoCard({
                 const cellKey = `${rIdx}-${cIdx}`;
                 const domCellKey = `${cardIndex}-${rIdx}-${cIdx}`;
                 const isWinning = winningCellKeys.has(cellKey);
+                const isUnclaimedWinning = Boolean(unclaimedWinningCellKeys?.has(cellKey));
                 const isNearBingoCell = !cell.marked && Boolean(nearBingoCellKeys?.has(cellKey));
                 const isCalledUnmarked = !cell.marked && calledNumbers.has(cell.number);
+                const isSoftAssist = !cell.marked && Boolean(assistNumbers?.has(cell.number));
                 const isCursedTarget =
                   cursedBallNumber !== null &&
                   cell.number === cursedBallNumber &&
@@ -205,12 +224,14 @@ export function BingoCard({
                   tileClass =
                     'bg-[#082238] text-cyan-100 border-b-4 border-cyan-950 ring-2 ring-cyan-400/85 shadow-inner';
                 } else if (cell.isFree) {
-                  tileClass =
-                    'bg-gradient-to-b from-[#3B170A] to-[#1D0B05] text-amber-100 border-b-[4px] border-amber-950 ring-1 ring-amber-400/70 shadow-[0_4px_12px_rgba(245,158,11,0.3)]';
+                  tileClass = isUnclaimedWinning
+                    ? 'bg-gradient-to-b from-emerald-800 to-emerald-950 text-amber-100 border-b-[4px] border-emerald-950 ring-2 ring-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.55)]'
+                    : 'bg-gradient-to-b from-[#3B170A] to-[#1D0B05] text-amber-100 border-b-[4px] border-amber-950 ring-1 ring-amber-400/70 shadow-[0_4px_12px_rgba(245,158,11,0.3)]';
                 } else if (cell.marked) {
                   // Recessed dark velvet-obsidian socket holding the luminous 3D Dauber Gem Chip
-                  tileClass =
-                    'bg-[#040817] border border-amber-400/20 border-b-[2px] border-b-black translate-y-[1px] shadow-[inset_0_4px_8px_rgba(0,0,0,0.9)]';
+                  tileClass = isUnclaimedWinning
+                    ? 'bg-[#06221A] border border-emerald-300/80 border-b-[2px] border-b-black translate-y-[1px] shadow-[0_0_14px_rgba(16,185,129,0.55)] cursor-pointer'
+                    : 'bg-[#040817] border border-amber-400/20 border-b-[2px] border-b-black translate-y-[1px] shadow-[inset_0_4px_8px_rgba(0,0,0,0.9)]';
                 } else if (isCursedTarget) {
                   tileClass =
                     'bg-gradient-to-b from-rose-900 to-rose-950 text-white border-b-[4px] border-red-950 ring-2 ring-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.6)]';
@@ -226,16 +247,20 @@ export function BingoCard({
                 } else if (isNearBingoCell) {
                   tileClass =
                     'bg-gradient-to-b from-[#2E2210] to-[#171106] text-amber-50 border-b-[4px] border-amber-950 ring-2 ring-amber-300/80 animate-near-bingo-pulse active:translate-y-[2px] active:border-b-[2px]';
+                } else if (isSoftAssist) {
+                  tileClass =
+                    'bg-gradient-to-b from-[#173054] to-[#0C1A33] text-sky-50 border-b-[4px] border-[#050812] ring-1 ring-sky-300/70 shadow-[0_0_12px_rgba(56,189,248,0.32)] hover:brightness-115 active:translate-y-[2px] active:border-b-[2px]';
                 } else if (cell.isTreasure) {
                   tileClass =
                     'bg-gradient-to-b from-[#2C200C] to-[#161005] text-amber-100 border-b-[4px] border-amber-950 ring-1 ring-amber-300/75 shadow-[0_0_12px_rgba(245,158,11,0.3)] hover:brightness-115 active:translate-y-[2px] active:border-b-[2px]';
                 }
 
-                const chipBg = isWinning
-                  ? WINNING_CHIP_GRADIENT
-                  : cell.markedByWild
-                  ? WILD_CHIP_GRADIENT
-                  : DAUBER_3D_GRADIENT[cell.letter];
+                const chipBg =
+                  isWinning || isUnclaimedWinning
+                    ? WINNING_CHIP_GRADIENT
+                    : cell.markedByWild
+                    ? WILD_CHIP_GRADIENT
+                    : DAUBER_3D_GRADIENT[cell.letter];
 
                 const showEnamelTexture = !hasInk && !hasIce && !cell.isFree && !cell.marked;
 
@@ -300,6 +325,12 @@ export function BingoCard({
                         className="pointer-events-none absolute inset-0 bg-sky-500/25"
                       />
                     )}
+                    {showEnamelTexture && isSoftAssist && !(scanActive && isCalledUnmarked) && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-sky-400/15"
+                      />
+                    )}
                     {showEnamelTexture && canWildTarget && (
                       <div
                         aria-hidden="true"
@@ -348,17 +379,33 @@ export function BingoCard({
 
                     {hasInk ? (
                       <div className="relative z-10 flex flex-col items-center leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                        <Droplets className="w-5 h-5 text-indigo-200" />
-                        <span className="text-[10px] font-bold text-white mt-0.5">
-                          LIMPIAR ({cell.inkHitsLeft})
+                        <Droplets className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-200" />
+                        <span className="text-[9px] sm:text-[10px] font-black text-white mt-0.5">
+                          Toca ×{cell.inkHitsLeft}
                         </span>
+                        <div className="flex gap-1 mt-0.5">
+                          {Array.from({ length: cell.inkHitsLeft || 0 }).map((_, i) => (
+                            <span
+                              key={i}
+                              className="w-1.5 h-1.5 rounded-full bg-indigo-200"
+                            />
+                          ))}
+                        </div>
                       </div>
                     ) : hasIce ? (
                       <div className="relative z-10 flex flex-col items-center leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                        <Snowflake className="w-5 h-5 text-cyan-200" />
-                        <span className="text-[10px] font-bold text-white mt-0.5">
-                          ROMPER ({cell.iceHitsLeft})
+                        <Snowflake className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-200" />
+                        <span className="text-[9px] sm:text-[10px] font-black text-white mt-0.5">
+                          Toca ×{cell.iceHitsLeft}
                         </span>
+                        <div className="flex gap-1 mt-0.5">
+                          {Array.from({ length: cell.iceHitsLeft || 0 }).map((_, i) => (
+                            <span
+                              key={i}
+                              className="w-1.5 h-1.5 rounded-full bg-cyan-200"
+                            />
+                          ))}
+                        </div>
                       </div>
                     ) : cell.isFree ? (
                       <>
@@ -371,7 +418,7 @@ export function BingoCard({
                         />
                         <div className="relative z-10 flex flex-col items-center justify-end h-full pb-1 leading-none">
                           <span className="px-1.5 py-0.5 rounded bg-black/75 border border-amber-300/60 text-[9px] sm:text-[10px] font-display font-black tracking-wider text-amber-200 drop-shadow">
-                            LIBRE
+                            {isUnclaimedWinning ? '¡BINGO!' : 'LIBRE'}
                           </span>
                         </div>
                       </>
@@ -380,7 +427,9 @@ export function BingoCard({
                       <div
                         style={{ background: chipBg }}
                         className={`relative z-10 w-[84%] h-[84%] rounded-full flex items-center justify-center shadow-[inset_-2px_-3px_6px_rgba(0,0,0,0.45),inset_2px_2px_4px_rgba(255,255,255,0.55),0_3px_8px_rgba(0,0,0,0.65)] border overflow-hidden ${
-                          isWinning
+                          isUnclaimedWinning
+                            ? 'border-emerald-100 ring-2 ring-emerald-300 animate-pulse'
+                            : isWinning
                             ? 'border-emerald-200 ring-2 ring-emerald-300/85'
                             : cell.markedByWild
                             ? 'border-amber-200'
@@ -448,8 +497,14 @@ export function BingoCard({
                       </span>
                     )}
 
-                    {scanActive && isCalledUnmarked && !canWildTarget && !hasInk && !hasIce && (
-                      <span className="absolute bottom-1.5 w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.95)] z-10" />
+                    {(scanActive || isSoftAssist) && isCalledUnmarked && !canWildTarget && !hasInk && !hasIce && (
+                      <span
+                        className={`absolute bottom-1 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full z-10 ${
+                          scanActive
+                            ? 'bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.95)]'
+                            : 'bg-sky-300/80 shadow-[0_0_6px_rgba(125,211,252,0.7)]'
+                        }`}
+                      />
                     )}
 
                     {cellFloats.map((f) => (

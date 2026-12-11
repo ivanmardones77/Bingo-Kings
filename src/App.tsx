@@ -34,6 +34,7 @@ import {
   Gem,
   History,
   BookOpen,
+  Grid3X3,
 } from 'lucide-react';
 import {
   ArenaMode,
@@ -104,6 +105,7 @@ import { CampaignModal } from './components/CampaignModal';
 import { RoyalChronicleModal } from './components/RoyalChronicleModal';
 import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
+import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
 
 const TUTORIAL_DONE_KEY = 'bingo_kings_tutorial_done';
 
@@ -162,6 +164,7 @@ export default function App() {
   const [showChronicleModal, setShowChronicleModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showTutorialModal, setShowTutorialModal] = useState(false);
+  const [showCalledBoardModal, setShowCalledBoardModal] = useState(false);
   const [showClansModal, setShowClansModal] = useState(false);
 
   const handleEnterFromSplash = useCallback(() => {
@@ -636,6 +639,34 @@ export default function App() {
     });
   }, [claimedPatterns, playerCards]);
 
+  const softAssistEnabled = profile.softAssistEnabled ?? true;
+  const relaxedMode = Boolean(profile.relaxedMode);
+
+  const assistNumberSet = useMemo(() => {
+    const s = new Set<number>();
+    if (!softAssistEnabled) return s;
+    for (let i = 0; i < calledBalls.length; i++) {
+      const b = calledBalls[i];
+      if (i > 0 || nowMs - b.calledAt >= 3200) {
+        s.add(b.number);
+      }
+    }
+    return s;
+  }, [calledBalls, nowMs, softAssistEnabled]);
+
+  const unclaimedWinningCellKeysPerCard = useMemo(() => {
+    return playerCards.map((_, cardIdx) => {
+      const keys = new Set<string>();
+      for (const p of unclaimedPatterns) {
+        if ((p.cardIndex ?? 0) !== cardIdx) continue;
+        for (const [r, c] of p.cells) {
+          keys.add(`${r}-${c}`);
+        }
+      }
+      return keys;
+    });
+  }, [playerCards, unclaimedPatterns]);
+
   const nearBingoCellKeysPerCard = useMemo(
     () => playerCards.map((card) => getNearBingoCellKeys(card)),
     [playerCards]
@@ -741,7 +772,7 @@ export default function App() {
               number: ball.number,
               letter: ball.letter,
               cardIndex: cardIdx,
-              expiresAt: now + 4200,
+              expiresAt: now + (relaxedMode && !isPvpMatch ? 5600 : 4200),
             });
             break;
           }
@@ -800,7 +831,7 @@ export default function App() {
         }
       }
     },
-    []
+    [isPvpMatch, relaxedMode]
   );
 
   const finishMatch = useCallback(
@@ -1279,9 +1310,12 @@ export default function App() {
 
       const bossManaBonus = boss?.startManaBonus ?? 0;
       setIsPvpMatch(false);
+      setShowCalledBoardModal(false);
       setPlayerCards(myCards);
       setActiveCardIndex(0);
-      setMatchBallIntervalMs(arenaCfg.ballIntervalMs);
+      setMatchBallIntervalMs(
+        relaxedMode ? arenaCfg.ballIntervalMs + 1150 : arenaCfg.ballIntervalMs
+      );
       setBallDeck(freshDeck);
       setCalledBalls([]);
       setTimeLeftSec(arenaCfg.durationSec);
@@ -1334,6 +1368,7 @@ export default function App() {
       closeSocket,
       dailyBlessing.startManaBonus,
       profile.freePowerTokens,
+      relaxedMode,
       relicBonuses.startManaBonus,
       updateProfile,
       useTurboStart,
@@ -1699,7 +1734,12 @@ export default function App() {
       }
     }
 
-    if (cell.marked) return;
+    if (cell.marked) {
+      if (unclaimedWinningCellKeysPerCard[cardIndex]?.has(`${row}-${col}`)) {
+        claimBingoAt(cx, cy);
+      }
+      return;
+    }
 
     // 2. Wild Mode
     if (wildMode) {
@@ -1840,10 +1880,14 @@ export default function App() {
     } else {
       soundEngine.playError();
       haptics.error();
-      setCombo(0);
-      setScore((s) => Math.max(0, s - 40));
-      setLockedUntil(now + 600);
-      spawnFloatingText(cardIndex, row, col, '-40 ERROR', 'text-rose-400');
+      if (relaxedMode && !isPvpMatch) {
+        spawnFloatingText(cardIndex, row, col, 'Aún no salió', 'text-amber-300');
+      } else {
+        setCombo(0);
+        setScore((s) => Math.max(0, s - 40));
+        setLockedUntil(now + 600);
+        spawnFloatingText(cardIndex, row, col, '-40 ERROR', 'text-rose-400');
+      }
 
       setPlayerCards((prevCards) =>
         prevCards.map((card, cIdx) =>
@@ -1873,7 +1917,7 @@ export default function App() {
   };
 
   // Claim Bingo
-  const handleClaimBingo = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const claimBingoAt = (originX: number, originY: number) => {
     if (phase !== 'PLAYING' || unclaimedPatterns.length === 0) return;
 
     const now = Date.now();
@@ -1889,8 +1933,7 @@ export default function App() {
 
     soundEngine.playBingo();
     haptics.bingo();
-    const rect = e.currentTarget.getBoundingClientRect();
-    spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 'bingo');
+    spawnParticles(originX, originY, 'bingo');
     setBingoBurstKey((k) => k + 1);
 
     const diagonalHits = unclaimedPatterns.filter(
@@ -1931,6 +1974,11 @@ export default function App() {
         );
       }
     }
+  };
+
+  const handleClaimBingo = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    claimBingoAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
   // Activate one of the 8 Power-Ups
@@ -2282,6 +2330,18 @@ export default function App() {
     soundEngine.playGrimoireEquip();
     haptics.scrub();
     updateProfile((prev) => ({ ...prev, daubStamp: stampId }));
+  };
+
+  const handleToggleSoftAssist = (enabled: boolean) => {
+    soundEngine.playGrimoireEquip();
+    haptics.scrub();
+    updateProfile((prev) => ({ ...prev, softAssistEnabled: enabled }));
+  };
+
+  const handleToggleRelaxedMode = (enabled: boolean) => {
+    soundEngine.playGrimoireEquip();
+    haptics.scrub();
+    updateProfile((prev) => ({ ...prev, relaxedMode: enabled }));
   };
 
   const handleSendEmote = useCallback(
@@ -2681,6 +2741,43 @@ export default function App() {
                         {profile.freePowerTokens} sellos
                       </span>
                     </label>
+
+                    {/* Intuitive Gameplay Assists */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs rounded-xl bg-[#09070B] border border-sky-400/20 px-3 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                        <input
+                          type="checkbox"
+                          checked={softAssistEnabled}
+                          onChange={(e) => handleToggleSoftAssist(e.target.checked)}
+                          className="w-4 h-4 accent-sky-400 rounded shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-[#FAF3E0] truncate">
+                            Asistencia de Orbes
+                          </div>
+                          <div className="text-[10px] text-stone-400 truncate">
+                            Brillo suave en bolas ya cantadas
+                          </div>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs rounded-xl bg-[#09070B] border border-emerald-400/20 px-3 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                        <input
+                          type="checkbox"
+                          checked={relaxedMode}
+                          onChange={(e) => handleToggleRelaxedMode(e.target.checked)}
+                          className="w-4 h-4 accent-emerald-400 rounded shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-[#FAF3E0] truncate">
+                            Ritmo Relajado (IA)
+                          </div>
+                          <div className="text-[10px] text-stone-400 truncate">
+                            Bolas más pausadas y sin bloqueo
+                          </div>
+                        </div>
+                      </label>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
@@ -3568,8 +3665,8 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Recessed 3D Conveyor Slot */}
-                    <div className="rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-1.5 py-1.5 sm:px-2 sm:py-2 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    {/* Recessed 3D Conveyor Slot + 1-75 Quick History Trigger */}
+                    <div className="rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-1.5 py-1.5 sm:px-2 sm:py-1.5 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1 sm:gap-1.5 shrink-0">
                       {recentBalls.slice(0, 3).map((b) => (
                         <BingoBall3D
                           key={b.number}
@@ -3579,6 +3676,16 @@ export default function App() {
                           isCursed={b.isCursed}
                         />
                       ))}
+                      <button
+                        type="button"
+                        onClick={() => setShowCalledBoardModal(true)}
+                        title="Ver historial de orbes 1–75"
+                        aria-label="Ver historial de orbes 1 al 75"
+                        className="ml-0.5 px-2 py-1.5 rounded-lg bg-[#1A1320] hover:bg-[#291E32] border border-amber-400/30 text-[10px] font-display font-black text-amber-200 flex flex-col items-center justify-center leading-none gap-0.5 transition-colors active:scale-95"
+                      >
+                        <Grid3X3 className="w-3.5 h-3.5 text-amber-300" />
+                        <span>1–75</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -3706,12 +3813,15 @@ export default function App() {
                           daubStamp={profile.daubStamp || 'classic'}
                           isGoldenHour={isGoldenHour}
                           calledNumbers={calledNumberSet}
+                          assistNumbers={assistNumberSet}
+                          activeBallLetter={currentBall?.letter ?? null}
                           wildMode={wildMode}
                           scanActive={isScanActive}
                           shieldActive={isShieldActive}
                           cursedBallNumber={cursedAlert?.number ?? null}
                           lockedUntil={lockedUntil}
                           winningCellKeys={winningCellKeysPerCard[idx] || new Set()}
+                          unclaimedWinningCellKeys={unclaimedWinningCellKeysPerCard[idx]}
                           nearBingoCellKeys={nearBingoCellKeysPerCard[idx]}
                           activeSkill={activeSkill}
                           floatingScores={floatingScores}
@@ -3733,7 +3843,7 @@ export default function App() {
                       : ''
                   } py-2.5 sm:py-3 px-4 rounded-xl sm:rounded-2xl font-display font-black text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 border-b-[4px] sm:border-b-[5px] ${
                     unclaimedPatterns.length > 0
-                      ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-teal-950 text-stone-950 shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_0_28px_rgba(16,185,129,0.5)] active:translate-y-[3px] active:border-b-2'
+                      ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-teal-950 text-stone-950 shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_0_28px_rgba(16,185,129,0.65)] animate-pulse active:translate-y-[3px] active:border-b-2'
                       : 'bg-gradient-to-b from-[#231B26] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-400 cursor-not-allowed shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
                   }`}
                 >
@@ -3809,19 +3919,27 @@ export default function App() {
                         const isCasting = castingSpellId === skillId;
                         const canAfford = energy >= meta.cost || isWildActive;
 
+                        const categoryBorder =
+                          meta.category === 'ataque'
+                            ? 'border-rose-400/60'
+                            : meta.category === 'defensa'
+                            ? 'border-cyan-300/65'
+                            : 'border-amber-300/55';
+
                         return (
                           <button
                             key={skillId}
                             type="button"
                             disabled={!canAfford}
                             onClick={(e) => activatePowerUp(skillId, e)}
+                            title={meta.shortDesc}
                             className={`relative p-2 sm:p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 overflow-hidden ${
                               isCasting
                                 ? 'bg-gradient-to-b from-amber-300/40 via-amber-500/30 to-[#221928] border border-amber-200 border-b-amber-700 text-[#FAF3E0] ring-2 ring-amber-300/80 shadow-[0_0_22px_rgba(251,191,36,0.55)]'
                                 : isWildActive
                                 ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-stone-950 border border-amber-200 border-b-amber-800 shadow-lg'
                                 : canAfford
-                                ? 'bg-gradient-to-b from-[#2B212F] to-[#17121B] hover:from-[#382A3E] hover:to-[#211926] border border-amber-300/45 border-b-[#070509] text-[#FAF3E0] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)]'
+                                ? `bg-gradient-to-b from-[#2B212F] to-[#17121B] hover:from-[#382A3E] hover:to-[#211926] border ${categoryBorder} border-b-[#070509] text-[#FAF3E0] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)]`
                                 : 'bg-[#0F0C12] border border-white/5 border-b-[#050407] text-stone-500 cursor-not-allowed opacity-70'
                             }`}
                           >
@@ -3839,6 +3957,13 @@ export default function App() {
                             </div>
                             <div className="font-display font-extrabold text-[11px] sm:text-xs mt-1 truncate">
                               {isWildActive ? 'Elige...' : meta.name}
+                            </div>
+                            <div
+                              className={`text-[10px] leading-tight truncate mt-0.5 ${
+                                isWildActive ? 'text-stone-900 font-bold' : 'text-stone-400'
+                              }`}
+                            >
+                              {isWildActive ? 'Toca 1 casilla' : meta.microHint}
                             </div>
                           </button>
                         );
@@ -4195,6 +4320,14 @@ export default function App() {
       )}
 
       {showTutorialModal && <TutorialModal onClose={handleCloseTutorial} />}
+
+      {showCalledBoardModal && phase === 'PLAYING' && (
+        <CalledBallsBoardModal
+          calledBalls={calledBalls}
+          currentBall={currentBall}
+          onClose={() => setShowCalledBoardModal(false)}
+        />
+      )}
     </div>
   );
 }

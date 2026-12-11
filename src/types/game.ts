@@ -18,6 +18,7 @@ export interface PowerUpMeta {
   id: PowerUpId;
   name: string;
   shortDesc: string;
+  microHint: string;
   cost: number;
   category: 'ataque' | 'defensa' | 'tablero';
 }
@@ -247,6 +248,8 @@ export interface PlayerProfile {
   relicLevels?: Partial<Record<RelicId, number>>; // level 1..5 per relic
   dailyQuests?: DailyQuestsState;
   preferredCardCount?: 1 | 2;
+  softAssistEnabled?: boolean;
+  relaxedMode?: boolean;
   daubStamp?: DaubStampId;
   campaignStage?: number; // 0..5 defeated lords
   stats?: PlayerStats;
