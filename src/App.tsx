@@ -2619,7 +2619,7 @@ export default function App() {
       const won=hand.status==='win',draw=hand.status==='draw',streak=won?p.winStreak+1:0;
       return {...p,gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
         stats:{...(p.stats||DEFAULT_PLAYER_STATS),bestWinStreak:Math.max(p.stats?.bestWinStreak||0,streak)},
-        matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Consejero Real',arenaName:'Poker Kings',playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
+        matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Tres reinos · IA',arenaName:'Duelo de Reinos',playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
         dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())};
     });
   }}/>;
@@ -2846,7 +2846,7 @@ export default function App() {
                 <h1 id="chooseGame">Elige tu juego</h1>
                 <div className="kingChoices">
                   <button type="button" className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
-                    <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>Texas Hold’em · Duelo IA</small><span className="kingGo">Jugar al póker →</span></span>
+                    <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>Duelo de Reinos · 4 jugadores</small><span className="kingGo">Jugar al póker →</span></span>
                   </button>
                   <button type="button" className="kingEntry bingoEntry" onClick={()=>enterGame('bingo')}>
                     <span className="kingArt"/><span className="kingText">
