@@ -183,17 +183,21 @@ export function RivalPanel({
         {/* 3D Recessed War Balance Bar */}
         <div className="relative z-10">
           <div className="flex justify-between text-[11px] font-bold mb-1">
-            <span className={scoreLead >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
-              {scoreLead >= 0
+            <span className={scoreLead === 0 ? 'text-stone-300' : scoreLead > 0 ? 'text-emerald-300' : 'text-rose-300'}>
+              {scoreLead === 0
+                ? 'Empate'
+                : scoreLead > 0
                 ? `Ventaja +${scoreLead.toLocaleString('es-ES')}`
                 : `Desventaja ${scoreLead.toLocaleString('es-ES')}`}
             </span>
             <span className="text-stone-300 font-mono-tabular">{totalMarked}/25 runas</span>
           </div>
-          <div className="h-3 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden flex">
+          <div className="royal-duel-balance h-3 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden flex">
             {(() => {
-              const total = Math.max(1, playerScore + rival.score);
-              const playerPct = Math.min(88, Math.max(12, (playerScore / total) * 100));
+              const own = Math.max(0, playerScore);
+              const enemy = Math.max(0, rival.score);
+              const total = own + enemy;
+              const playerPct = total === 0 ? 50 : (own / total) * 100;
               return (
                 <>
                   <div
@@ -208,12 +212,15 @@ export function RivalPanel({
         </div>
 
         {/* Mini Obsidian Enemy Tablet */}
+        <div className="royal-enemy-label"><span>Cartón rival</span><span aria-hidden="true">◆</span></div>
         <div className="royal-rival-board relative z-10 rounded-xl bg-[#09070B] p-2 border border-amber-400/20 shadow-[inset_0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden">
           <div className="grid grid-cols-5 gap-1">
             {rival.card.map((row, r) =>
               row.map((cell, c) => (
                 <div
                   key={`${r}-${c}`}
+                  data-rival-rune={cell.isFree ? 'free' : cell.marked ? 'marked' : 'idle'}
+                  aria-hidden="true"
                   className={`aspect-square rounded-[5px] transition-all duration-200 ${
                     cell.isFree
                       ? 'bg-gradient-to-b from-amber-300 to-amber-600 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6)]'

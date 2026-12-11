@@ -99,6 +99,8 @@ import royalHall from './assets/royal-lobby/hall.webp';
 import royalCrest from './assets/royal-lobby/crest.svg';
 import './royal-lobby.css';
 import './royal-ui02.css';
+import './royal-combat03.css';
+import { RoyalBattleStandard, RoyalSpellArt, RoyalBingoPatterns } from './components/RoyalCombatArt';
 import { RoyalClanEmblem } from './components/RoyalClanEmblem';
 import { BingoBall3D } from './components/BingoBall3D';
 import { NextBallLinearBar, NextBallProgressRing } from './components/NextBallCountdown';
@@ -3655,12 +3657,12 @@ export default function App() {
             {/* Main 3-Column Responsive Arena:
                 On Mobile (<lg): Center Play Stack (Balls ABOVE Card -> Card -> Bingo CTA) FIRST, then Mana/Spells, then Rival.
                 On Desktop (lg+): Left (Mana/Spells), Center (Balls ALWAYS directly above Card -> Card(s) -> Bingo CTA), Right (Rival + Claimed). */}
-            <div className="royal-battle-grid grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
+            <div data-royal-dual={playerCards.length > 1} className="royal-battle-grid grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
               {/* CENTER PLAY STACK (order-1 on mobile, center on desktop) */}
               <div
                 className={`${
                   playerCards.length > 1 ? 'lg:col-span-6' : 'lg:col-span-5'
-                } order-1 lg:order-2 flex flex-col gap-1.5 sm:gap-2`}
+                } royal-play-stack order-1 lg:order-2 flex flex-col gap-1.5 sm:gap-2`}
               >
                 {/* 3D Bronze & Crimson Velvet Orb Hopper — ALWAYS directly above the Bingo Card */}
                 <div
@@ -3869,6 +3871,7 @@ export default function App() {
                   </div>
                 )}
 
+                <div className="royal-board-zone">
                 {/* 5x5 Runic War Tablet(s) */}
                 <div
                   data-bingo-board
@@ -3944,14 +3947,16 @@ export default function App() {
                       : 'Completa una línea, 4 esquinas o X'}
                   </span>
                 </button>
+                </div>
               </div>
 
               {/* LEFT ON DESKTOP / DIRECTLY UNDER BINGO CTA ON MOBILE: Mana Bar, Relics & 3 Spells */}
               <div
                 className={`${
                   playerCards.length > 1 ? 'lg:col-span-3' : 'lg:col-span-4'
-                } order-2 lg:order-1 flex flex-col gap-3`}
+                } royal-spell-stack order-2 lg:order-1 flex flex-col gap-3`}
               >
+                <RoyalBattleStandard avatarId={selectedAvatar.id} name={profile.name} arena={activeArena.name} score={score} />
                 {/* Arcane Mana Bar & Equipped 3-Spell Loadout */}
                 <div className="royal-stage-panel royal-mana-panel rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
                   <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-2.5 sm:p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-col gap-2.5 sm:gap-3">
@@ -4038,7 +4043,7 @@ export default function App() {
                                   isWildActive ? 'bg-stone-950/15' : 'bg-[#09070B]'
                                 }`}
                               >
-                                {POWERUP_ICONS[skillId]}
+                                <RoyalSpellArt id={skillId} />
                               </span>
                               <span className="font-mono-tabular text-[11px] font-black">
                                 {meta.cost}⚡
@@ -4060,10 +4065,11 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+                <RoyalBingoPatterns />
               </div>
 
               {/* RIGHT: Rival War Banner & Claimed Bingos */}
-              <div className="lg:col-span-3 order-3 flex flex-col gap-3.5">
+              <div className="royal-enemy-stack lg:col-span-3 order-3 flex flex-col gap-3.5">
                 <div data-rival-panel className="relative">
                   <RivalPanel
                     rival={rival}
