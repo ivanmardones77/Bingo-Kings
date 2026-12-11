@@ -1,3 +1,8 @@
+import {cast,spells,relics,type Finish,type rewards} from '../blackjack/arcana';
+import type {PowerUpId,RelicId,PlayerProfile} from '../types/game';
+import {getTodayDateString,POWERUP_CATALOG} from '../utils/bingoEngine';
+import {soundEngine} from '../utils/sound';
+import {RoyalSpellArt} from './RoyalCombatArt';
 import { useEffect, useRef, useState } from 'react';
 import './blackjack.css';
 import {
@@ -21,7 +26,7 @@ import {
 
 const STATS_KEY = 'royal_kingdoms_blackjack_stats_v1';
 const STARTING_CHIPS = 500;
-const TARGET_WINS = 2;
+const TARGET_WINS = 3;
 
 interface BlackjackStats {
   schemaVersion: 1;
@@ -110,7 +115,19 @@ function Row({cards,title,hidden=false,active=false,h}:{cards:Card[],title:strin
   </section>
 }
 
-export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(round:BlackjackRound, net:number,mode:string)=>void}) {
+type Gain=ReturnType<typeof rewards>;
+export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
+  profile:PlayerProfile; equipped:RelicId[]; onEquip:(ids:PowerUpId[])=>void; onExit:()=>void;
+  onFinish:(round:BlackjackRound,net:number,mode:string,end:Finish,bonus:ReturnType<typeof relics>)=>Gain|undefined
+}) {
+  const bonus=relics(profile,equipped);
+  const [mana,setMana]=useState(30);
+  const [gain,setGain]=useState<Gain>();
+  const [selected,setSelected]=useState<PowerUpId>();
+  const [slot,setSlot]=useState(0);
+  const [choosing,choose]=useState(false);
+  const [book,setBook]=useState(false);
+  const daily=profile.blackjack?.daily?.date===getTodayDateString()?profile.blackjack.daily:undefined;
   const [shoe, setShoe] = useState<Card[]>(() => createShoe());
   const [chips, setChips] = useState(STARTING_CHIPS);
   const [bet, setBet] = useState(50);
@@ -121,7 +138,7 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
   const [showRules, setShowRules] = useState(false);
   const recordedRound = useRef<string | null>(null);
   const recordedDuel = useRef(false);
-  const duelComplete = mode === 'duel' && (duel.player >= TARGET_WINS || duel.guardian >= TARGET_WINS || duel.rounds >= 3);
+  const duelComplete = mode === 'duel' && (duel.player >= TARGET_WINS || duel.guardian >= TARGET_WINS || duel.rounds >= 5);
   const currentBankroll = round?.bankroll ?? chips;
 
   useEffect(() => {
@@ -147,7 +164,11 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
       return acc;
     }, { wins: 0, losses: 0, pushes: 0, blackjacks: 0 });
     setChips(round.bankroll);
-    onFinish(round, net, mode);
+    const arcane=mode==='duel';
+    const us=duel.player+Number(net>0), them=duel.guardian+Number(net<0);
+    const end=arcane&&(us>=3||them>=3||duel.rounds>=4);
+    setGain(onFinish(round,net,mode,end?(us===them?'draw':us>them?'won':'lost'):undefined,bonus));
+    if(arcane)setMana(m=>Math.min(100,m+10+bonus.hourglass+(net>0?15:net<0?bonus.phoenix:0)+(round.hands.some(h=>handValue(h.cards).total===21)?20:0)));
     setStats((previous) => {
       const next = {
         ...previous,
@@ -187,6 +208,7 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
     const nextShoe = shoe.length < 52 ? createShoe() : shoe;
     try {
       const next = startRound(nextShoe, currentBankroll, bet, `bj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+      setGain(undefined);
       setShoe(next.shoe);
       setRound(next);
     } catch { /* The table displays the available chip balance and never alters kingdom gold. */ }
@@ -197,6 +219,8 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
   };
 
   const newDuel = () => {
+    setMana(30+bonus.chalice);
+    setChips(500);
     setMode('duel');
     recordedDuel.current = false;
     setDuel({ player: 0, guardian: 0, rounds: 0 });
@@ -218,23 +242,64 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
   const low=currentBankroll<10;
   const split=round && round.hands.length>1;
   const verdict=net>0?(round?.hands[0].outcome==='blackjack'?'¡Blackjack!':'¡Has ganado!'):net<0?'Has perdido':'Empate';
-  return <main className="bjRoom">
+  const arcane=mode==='duel';
+  const launch=(id:PowerUpId,index=0)=>{
+    if(!round||!arcane)return;
+    const updated=cast(round,id,mana,profile.loadout,index);
+    if(updated===round)return;
+    setMana(m=>m-spells[id][0]);
+    choose(false);
+    setSelected(undefined);
+    setRound(updated);
+    soundEngine.playSpellCast(id);
+  };
+  const msg=round?.spell==='scan'&&round.shoe[0]&&round.shoe.length===shoe.length
+    ? 'Siguiente: '+round.shoe[0].rank+suitMark(round.shoe[0].suit)
+    :round?.spell==='shield'&&round.shieldUsed?'Égida usada':round?.spell?spells[round.spell][1]:'';
+  return <main className={'bjRoom'+(arcane?' arcane':'')}>
     <header><button onClick={onExit} disabled={busy}>‹ Lobby</button>
-      <strong>Blackjack Kings</strong><button onClick={()=>setShowRules(true)}>Reglas</button></header>
+      <strong>Blackjack Kings</strong><button onClick={()=>setShowRules(true)}>Guía ✦</button></header>
     <nav><button disabled={busy} aria-pressed={mode==='practice'} onClick={beginPractice}>Clásico</button>
-      <button disabled={busy} aria-pressed={mode==='duel'} onClick={newDuel}>Duelo {mode==='duel'&&duel.player+' – '+duel.guardian}</button>
+      <button disabled={busy||arcane} aria-pressed={arcane} onClick={newDuel}>{arcane?'Duelo '+duel.player+' – '+duel.guardian:'Duelo arcano'}</button>
       <b>◉ {currentBankroll} fichas</b></nav>
     {!round?<article className="bjWelcome"><div><small>LA MESA DEL CARTÓGRAFO</small>
-      <h1>Morgath</h1><p>{mode==='duel'?'Gana más repartos que Morgath en tres rondas.':'Acércate a 21 sin pasarte.'}</p>
-      <p>Blackjack paga 3 a 2</p><p>{stats.handsWon} victorias en {stats.handsPlayed} manos</p></div></article>:
+      <h1>Morgath</h1><p>{mode==='duel'?'Hasta cinco rondas. Llega a tres victorias o termina en cabeza.':'Acércate a 21 sin pasarte.'}</p>
+      <p>Blackjack paga 3 a 2</p><button onClick={()=>setShowRules(true)}>Misiones · {daily?.gold??0}/450 oro</button><p>{stats.handsWon} victorias en {stats.handsPlayed} manos</p></div></article>:
     <article className="bjFelt">
+      {round.spell&&<div key={round.id+round.spell} aria-hidden="true" className={'bjBurst '+round.spell}><RoyalSpellArt id={round.spell}/></div>}
+      {arcane&&<div key={round.id+String(paid)} className={'morgReaction '+(paid?net>0?'defeat':'proud':'')} aria-hidden="true"/>}
       <Row title="Morgath" cards={playing?round.dealerCards.slice(0,1):round.dealerCards} hidden={playing}/>
       <div role="status" className={'bjSignal '+(paid?net>0?'win':net<0?'loss':'tie':'')}>
         <strong>{paid?verdict:playing?(split?'Turno · Mano '+(round.activeHandIndex+1):'Tu turno'):'Turno de Morgath'}</strong>
-        <span>{paid?(net>0?'+':'')+net+' fichas · +'+(net>0?14:6)+' XP':'Apuesta · '+round.hands.reduce((a,h)=>a+h.bet,0)}</span>
+        <span>{paid?(net>0?'+':'')+net+' fichas · +'+(gain?.xp??0)+' XP'+(gain?.gold?' · +'+gain.gold+' oro':'')+(gain?.goals?' · Misión ✓':''):'Apuesta · '+round.hands.reduce((a,h)=>a+h.bet,0)}</span>
       </div>
       <div className={'bjHands count'+round.hands.length}>{round.hands.map((h,i)=><Row key={h.id} cards={h.cards} h={h} title={split?'Mano '+(i+1):'Tú'} active={!!split&&playing&&i===round.activeHandIndex}/>)}</div>
     </article>}
+    {arcane&&<div className="arcBar">
+      <button onClick={()=>setBook(true)}>Grimorio<small>◆ {mana}/100</small><meter max={100} value={mana}/></button>
+      {profile.loadout.map((id,i)=><button key={id} onClick={()=>{setSlot(i);if(playing)setSelected(id);else setBook(true)}}
+        disabled={busy&&(!playing||!!round?.spell)} aria-label={spells[id][1]+' '+spells[id][0]}>
+        <RoyalSpellArt id={id}/><span>{spells[id][1]}<small>◆ {spells[id][0]}</small></span></button>)}
+      {round?.spell&&busy&&<output key={round.id} className={'magic '+round.spell}>{msg}</output>}
+    </div>}
+    {(book||selected)&&<dialog className="arcBook" onCancel={e=>{if(choosing)e.preventDefault()}} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>{setBook(false);setSelected(undefined)}}>
+      {selected&&round?<><h2>{spells[selected][1]} · {spells[selected][0]} ◆</h2>
+      <p>{spells[selected][2]}</p>
+      {mana<spells[selected][0]?<p>Faltan {spells[selected][0]-mana} de maná.</p>:
+       selected==='magnet'&&!choosing?<button className="primary" onClick={()=>choose(true)}>Lanzar y elegir carta</button>:selected==='magnet'||selected==='wild'?<>
+       {selected==='wild'&&!round.hands[round.activeHandIndex].cards.some(c=>Number(c.rank))&&<p>No hay cartas numéricas.</p>}
+       {(selected==='magnet'?round.shoe.slice(0,2):round.hands[round.activeHandIndex].cards).map((c,i)=>
+       <button key={c.id} disabled={selected==='wild'&&!Number(c.rank)} onClick={()=>launch(selected,i)}>Elegir {c.rank}{suitMark(c.suit)}</button>)}</>:
+       <button className="primary" onClick={()=>launch(selected)}>Lanzar</button>}</>:<>
+       <h2>Grimorio arcano</h2><p>Un hechizo por reparto. +10 ◆ al terminar, +15 al ganar y +20 por alcanzar 21.</p>
+       <p>{busy?'Podrás cambiar los hechizos entre rondas.':'Elige qué hueco sustituir. El equipo se comparte con Bingo.'}</p>
+       {profile.loadout.map((id,i)=><button key={id} aria-pressed={i===slot} onClick={()=>setSlot(i)}>{i+1} · {spells[id][1]}</button>)}
+       {POWERUP_CATALOG.map(({id,name})=><button className="arcOption" key={id} disabled={busy||profile.loadout.includes(id)} onClick={()=>{
+         onEquip(profile.loadout.map((v,i)=>i===slot?id:v));soundEngine.playGrimoireEquip()
+       }}><RoyalSpellArt id={id}/><span>{name} · {spells[id][0]} ◆<small>{spells[id][2]}</small></span></button>)}
+       <h2>Reliquias de la Forja</h2><p>Cáliz +{bonus.chalice} ◆ inicial · Reloj +{bonus.hourglass} ◆ por ronda · Fénix +{bonus.phoenix} ◆ al perder · Corona +{bonus.crown} oro por duelo ganado con premio.</p>
+       </>}
+       {!choosing&&<button onClick={()=>{setSelected(undefined);setBook(false)}}>Cerrar</button>}</dialog>}
     <footer>{busy&&round?<><button className="primary" disabled={!canHit(round)} onClick={()=>perform(hit)}>Pedir</button>
       <button className="stand" disabled={!canHit(round)} onClick={()=>perform(stand)}>Plantarse</button>
       <button disabled={!canDouble(round)} onClick={()=>perform(doubleDown)}>Doblar</button>
@@ -243,10 +308,14 @@ export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(rou
       low?<button className="primary" onClick={()=>{setChips(500);setBet(50);setRound(null)}}>Recargar 500 fichas gratis</button>:
       <>{[10,20,50,100].map(v=><button key={v} disabled={v>currentBankroll} className="chip" aria-pressed={bet===v} onClick={()=>setBet(v)}>{v}</button>)}
       <button className="primary" disabled={bet>currentBankroll} onClick={start}>{bet>currentBankroll?'Baja la apuesta':'Repartir · '+bet}</button></>}</footer>
-    {showRules&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setShowRules(false)}><h2>Reglas de la mesa</h2>
+    {showRules&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setShowRules(false)}><h2>Misiones de hoy</h2>
+      <p>Gana repartos {Math.min(3,daily?.wins??0)}/3 · Lanza hechizos {Math.min(3,daily?.casts??0)}/3 · Completa un duelo {Math.min(1,daily?.duels??0)}/1</p>
+      <p>+25 oro automático por objetivo. Blackjack natural +15. Oro de hoy {daily?.gold??0}/450.</p>
+      <p>Premios de duelo {Math.min(3,daily?.series??0)}/3 · Victoria +100 oro y 140 XP. Derrota o empate +60 XP.</p>
+      <h2>Reglas de la mesa</h2>
       <p>Supera a Morgath sin pasar de 21. El as vale 1 u 11. Las figuras valen 10. Morgath se planta con 17, incluso con un as que vale 11.</p>
       <p>Doblar duplica la apuesta y da una carta. Puedes dividir parejas hasta tener cuatro manos. Los ases divididos solo reciben una carta. Un 21 inicial sin dividir paga 3 a 2.</p>
-      <p>Cada reparto cuenta para el perfil y las misiones. El balance de fichas decide el resultado. En duelo gana quien lidere tras tres repartos o llegue antes a dos victorias.</p>
+      <p>Cada reparto cuenta para el perfil y las misiones. El balance de fichas decide el resultado. En duelo gana quien lidere tras cinco repartos o llegue antes a tres victorias.</p>
       <p>Las fichas son virtuales y se reinician al salir. No afectan al oro.</p>
       <button onClick={()=>setShowRules(false)}>Volver a la mesa</button></dialog>}
   </main>

@@ -20,7 +20,7 @@ export const COLLECTION: Record<CosmeticKind,readonly CosmeticItem[]> = {
 };
 export const DEFAULT_COSMETICS: Readonly<CosmeticSelection> = {portrait:'crest',title:'rank',frame:'bronze',banner:'linen'};
 const n=(x:unknown)=>typeof x==='number'&&Number.isFinite(x)?Math.max(0,Math.floor(x)):0;
-export const metricLabel:Record<Metric,string>={wins:'victorias',bingos:'bingos',perfects:'marcas perfectas',campaign:'señores vencidos',streak:'mejor racha',games:'batallas',treasures:'tesoros hallados'};
+export const metricLabel:Record<Metric,string>={arcane:"duelos arcanos",wins:'victorias',bingos:'bingos',perfects:'marcas perfectas',campaign:'señores vencidos',streak:'mejor racha',games:'batallas',treasures:'tesoros hallados'};
 export function metricValue(p:PlayerProfile,m:Metric):number {
  return m==='streak'?Math.max(n(p.stats?.bestWinStreak),n(p.winStreak)):achievementMetric(p,m);
 }

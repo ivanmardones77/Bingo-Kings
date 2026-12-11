@@ -18,6 +18,7 @@ export interface Card {
 export interface Hand {
   id: string;
   cards: Card[];
+  enchanted?: boolean;
   bet: number;
   status: HandStatus;
   fromSplit: boolean;
@@ -34,6 +35,8 @@ export interface BlackjackRound {
   activeHandIndex: number;
   stage: RoundStage;
   bankroll: number;
+  spell?: import('../types/game').PowerUpId;
+  shieldUsed?: boolean;
   initialBet: number;
 }
 
@@ -170,6 +173,11 @@ export function hit(round: BlackjackRound): BlackjackRound {
   if (!canHit(round)) return round;
   const hand = round.hands[round.activeHandIndex];
   const [card, shoe] = draw(round.shoe);
+  if(round.spell==='shield'&&!round.shieldUsed){
+    const protectedRound={...round,shieldUsed:true};
+    if(handValue([...hand.cards,card]).total>21)return {...protectedRound,shoe};
+    round=protectedRound;
+  }
   const hands = round.hands.map((item, index) => index === round.activeHandIndex
     ? {
       ...item,
@@ -195,7 +203,9 @@ export function doubleDown(round: BlackjackRound): BlackjackRound {
   if (!canDouble(round)) return round;
   const hand = round.hands[round.activeHandIndex];
   const [card, shoe] = draw(round.shoe);
-  const cards = [...hand.cards, card];
+  const shield=round.spell==='shield'&&!round.shieldUsed;
+  const cards = shield && handValue([...hand.cards,card]).total>21 ? hand.cards : [...hand.cards,card];
+  if(shield)round={...round,shieldUsed:true};
   const busted = handValue(cards).total > 21;
   const hands = round.hands.map((item, index) => index === round.activeHandIndex
     ? { ...item, cards, bet: item.bet * 2, status: busted ? 'busted' as const : 'stood' as const, firstAction: false }
@@ -242,7 +252,7 @@ export function playDealer(round: BlackjackRound): BlackjackRound {
   if (!isDealerBlackjack(dealerCards)) {
     while (true) {
       const { total } = handValue(dealerCards);
-      if (total >= 17) break;
+      if (total >= (round.spell==='freeze'?16:17)) break;
       const [card, rest] = draw(shoe);
       dealerCards.push(card);
       shoe = rest;
@@ -260,7 +270,7 @@ export function settleRound(round: BlackjackRound): BlackjackRound {
     const playerValue = handValue(hand.cards).total;
     let outcome: HandOutcome;
     let payout = 0;
-    if (isNaturalBlackjack(hand)) {
+    if (!hand.enchanted && isNaturalBlackjack(hand)) {
       if (dealerNatural) { outcome = 'push'; payout = hand.bet; }
       else { outcome = 'blackjack'; payout = hand.bet * BLACKJACK_PAYOUT_NUMERATOR / BLACKJACK_PAYOUT_DENOMINATOR; }
     } else if (hand.status === 'busted' || dealerNatural) {

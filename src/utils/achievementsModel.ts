@@ -1,10 +1,11 @@
 import type { PlayerProfile } from '../types/game';
 
 // Permanent career milestones: no mutable claims, timers or currency grants.
-export type AchievementMetric = 'games' | 'wins' | 'perfects' | 'bingos' | 'treasures' | 'campaign';
+export type AchievementMetric = 'games' | 'wins' | 'perfects' | 'bingos' | 'treasures' | 'campaign' | 'arcane';
 export type AchievementFilter = 'all' | 'pending' | 'earned';
 export interface Achievement { id:string; metric:AchievementMetric; tier:number; goal:number; name:string; reward?:{id:string;name:string} }
 export const TRACKS: ReadonlyArray<{id:AchievementMetric;name:string;unit:string;description:string}> = [
+ {id:'arcane',name:'Mesa arcana',unit:'duelos ganados',description:'Vence a Morgath en Blackjack.'},
  {id:'games',name:'Veteranía',unit:'batallas',description:'Cada batalla forja tu historia.'},
  {id:'wins',name:'Gloria',unit:'victorias',description:'Conquista la arena.'},
  {id:'perfects',name:'Precisión',unit:'marcas perfectas',description:'Domina el instante exacto.'},
@@ -14,6 +15,7 @@ export const TRACKS: ReadonlyArray<{id:AchievementMetric;name:string;unit:string
 ];
 const track=(metric:AchievementMetric, rows: Array<[number,string,{id:string;name:string}?]>):Achievement[] => rows.map(([goal,name,reward],i)=>({id:`${metric}-${goal}`,metric,tier:i+1,goal,name,reward}));
 export const ACHIEVEMENTS: readonly Achievement[] = [
+ ...track('arcane',[[1,'Aprendiz de Morgath'],[3,'Lector de runas'],[10,'Maestro del veintiuno'],[25,'Soberano arcano']]),
  ...track('games',[[1,'La primera página'],[10,'Diez batallas'],[50,'Veterano de las arenas',{id:'career-veteran',name:'Veterano de las arenas'}],[100,'Cien jornadas']]),
  ...track('wins',[[1,'Primera gloria'],[5,'Acero victorioso'],[20,'Corona conquistada'],[50,'Leyenda del reino',{id:'career-legend',name:'Leyenda del reino'}]]),
  ...track('perfects',[[20,'El pulso despierta'],[100,'Centinela del instante'],[250,'Ojo infalible'],[500,'Pulso de cristal',{id:'career-crystal',name:'Pulso de cristal'}]]),
@@ -25,6 +27,7 @@ export const ACHIEVEMENT_TITLES=ACHIEVEMENTS.flatMap(a=>a.reward?[{...a.reward,m
 export const safeCount=(n:unknown):number=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
 export function achievementMetric(p:PlayerProfile, metric:AchievementMetric):number {
  switch(metric){
+  case 'arcane':return safeCount(p.blackjack?.duelsWon);
   case 'games':return safeCount(p.gamesPlayed);
   case 'wins':return safeCount(p.wins);
   case 'perfects':return safeCount(p.stats?.totalPerfects);

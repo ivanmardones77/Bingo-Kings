@@ -241,7 +241,8 @@ export interface PlayerProfile {
   progressionClaimedLevel?: number; // Highest XP-level reward already collected; absent in legacy saves.
   bestScore: number;
   wins: number;
-  blackjack?: { games:number; wins:number; draws:number; naturals:number; lastId:string };
+  blackjack?: { games:number; wins:number; draws:number; naturals:number; lastId:string; duelsWon?:number; casts?:number;
+    daily?:{date:string;gold:number;casts:number;duels:number;wins:number;series:number} };
   gamesPlayed: number;
   winStreak: number;
   dailyStreak: number;

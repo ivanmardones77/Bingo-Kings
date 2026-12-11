@@ -1,3 +1,4 @@
+import {getTodayDateString} from '../utils/bingoEngine';
 import { Check, Coins, ScrollText, Shield, Sparkles, X, Zap } from 'lucide-react';
 import { DailyQuestItem, PlayerProfile } from '../types/game';
 
@@ -14,6 +15,8 @@ export function DailyQuestsModal({
   onClaimQuest,
   onClose,
 }: DailyQuestsModalProps) {
+  const day=profile.blackjack?.daily;
+  const bj=day?.date===getTodayDateString()?day:undefined;
   const readyCount = quests.filter((q) => !q.claimed && q.progress >= q.target).length;
   const hasClan = Boolean(profile.clanId);
 
@@ -25,7 +28,7 @@ export function DailyQuestsModal({
       aria-label="Misiones Diarias del Reino"
     >
       <div className="w-full max-w-lg rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-[0_24px_54px_rgba(0,0,0,0.88)] animate-pop-in">
-        <div className="rounded-[23px] bg-gradient-to-b from-[#241B27] via-[#16121B] to-[#0D0A10] p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
+        <div className="max-h-[90dvh] overflow-y-auto rounded-[23px] bg-gradient-to-b from-[#241B27] via-[#16121B] to-[#0D0A10] p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
           <div className="flex items-center justify-between gap-3 pb-3.5 mb-4 border-b border-amber-400/20">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-amber-300 to-amber-600 border-b-2 border-amber-950 flex items-center justify-center shadow shrink-0">
@@ -53,6 +56,11 @@ export function DailyQuestsModal({
           </div>
 
           <div className="space-y-3">
+            <section className="p-3 rounded-xl bg-black/30 border border-amber-300/30 text-sm text-amber-100">
+              <strong>Blackjack Kings · {bj?.gold??0}/450 de oro hoy</strong>
+              <p>Victorias {Math.min(3,bj?.wins??0)}/3 · Hechizos {Math.min(3,bj?.casts??0)}/3 · Duelo {Math.min(1,bj?.duels??0)}/1</p>
+              <small>25 de oro por objetivo, abonados automáticamente hasta el límite diario.</small>
+            </section>
             {quests.map((q) => {
               const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
               const isDone = q.progress >= q.target;

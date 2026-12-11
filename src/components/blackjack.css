@@ -66,3 +66,34 @@
 .bjSignal{grid-column:1/-1;grid-row:1;min-height:30px;flex-direction:row}
 .bjWelcome div{line-height:1.15}
 }
+.bjRoom.arcane{grid-template-rows:auto auto minmax(0,1fr) auto auto}
+.arcBar{position:relative;display:flex;justify-content:center;gap:5px}
+.arcBar button,.arcBook button.arcOption{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;max-width:230px;padding:4px;background:linear-gradient(#35284b,#141324);font-size:clamp(12px,1.3vw,16px)}
+.arcBar button:first-child{flex-direction:column;gap:0}
+.arcBar svg,.arcBook svg{width:32px!important;height:32px!important;flex:none}
+.arcBar small,.arcBook small{display:block;color:#9be2ff;font-size:12px}
+.arcBar meter{width:85%;height:10px}
+.arcBar meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#397bd8,#88ebff)}
+.arcBook button.arcOption{max-width:none;width:100%;margin:5px 0;text-align:left;justify-content:flex-start;padding:8px;opacity:1}
+.arcBook .arcOption:disabled{opacity:.68}
+.arcBook h2{font-size:22px}
+.arcBar .magic{position:absolute;inset:0;background:#17122e;border:1px solid #e6bb73;border-radius:12px;display:grid;place-items:center;animation:rkPulse .65s ease-out;color:#fce0a7;font:bold 20px Georgia}
+.magic.freeze,.magic.shield{color:#aff4ff;background:#10273d}
+.magic.ink,.magic.overdrive{color:#ffb6ba;background:#401934}
+.bjFelt{position:relative}
+.morgReaction{position:absolute;top:21%;left:10%;width:min(11vw,15vh);aspect-ratio:1;border:3px ridge #cc9e54;border-radius:50%;background:url('../assets/bj26/hero.jpg') 82% 15%/420% auto;box-shadow:0 6px 12px #100905;animation:rkPulse .45s}
+.morgReaction.defeat{transform:rotate(-9deg) translateY(7%);filter:saturate(.6)}
+.morgReaction.proud{transform:rotate(5deg);filter:brightness(1.2)}
+.bjSignal.win,.bjSignal.loss,.bjSignal.tie{animation:rkPulse .55s}
+@keyframes rkPulse{0%{transform:scale(.94);filter:brightness(2);box-shadow:0 0 42px #70bfff}100%{transform:scale(1)}}
+@media(max-width:850px),(max-height:500px){.morgReaction{display:none}.arcBar button{font-size:11px;gap:1px;flex-direction:column;padding:2px}.arcBar svg{width:21px!important;height:21px!important}.arcBar small{font-size:11px}.bjRoom .arcBook button{padding:5px}}
+@media(max-height:500px){.bjRoom.arcane{grid-template-rows:auto minmax(0,1fr) auto auto}.arcBar{grid-column:1/-1}.arcBar button:not(:first-child){flex-direction:row}.bjWelcome{padding:1% 4%}.bjWelcome button{min-height:26px}.bjWelcome div{max-width:65%}.bjRoom .bjWelcome small{display:none}.bjTotal{padding:2px}}
+@media(prefers-reduced-motion:reduce){.bjRoom *{animation:none!important}}
+.arcBar button[aria-label]{overflow:hidden}
+.bjRoom.arcane nav button[aria-pressed=true]{opacity:1}
+.bjBurst{position:absolute;z-index:3;pointer-events:none;bottom:15%;left:50%;width:68px;height:68px;border:2px solid #f6d389;border-radius:50%;background:#281c38;box-shadow:0 0 34px 12px #9f78ff;opacity:0;animation:rkInvoke .78s ease-out}
+.bjBurst svg{width:100%;height:100%}
+.bjBurst.freeze,.bjBurst.shield{box-shadow:0 0 35px 10px #52daff}
+.bjBurst.ink,.bjBurst.overdrive{box-shadow:0 0 34px 10px #ff5b50}
+@keyframes rkInvoke{0%{opacity:0;transform:translate(-50%,100%) scale(.2) rotate(-35deg)}40%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90%) scale(.8)}}
+@media(prefers-reduced-motion:reduce){.bjBurst{display:none}}

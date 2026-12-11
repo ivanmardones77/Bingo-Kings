@@ -139,6 +139,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
 import { handValue as bjValue } from './blackjack/blackjackEngine';
+import { rewards, spells } from './blackjack/arcana';
 import { BlackjackScreen } from './components/BlackjackScreen';
 import type { DisciplineId } from './kingdom/kingdomCore';
 
@@ -2607,10 +2608,11 @@ export default function App() {
   const nextCampaignBoss = nextAdventureNode(profile);
 
   if (gameMode === 'blackjack') {
-    return <BlackjackScreen onExit={() => setGameMode('bingo')} onFinish={(round, net, mode) => {
+    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={() => setGameMode('bingo')} onFinish={(round, net, mode,end,bonus) => {
       if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
       const won = net > 0, draw = net === 0;
       const old = profile.blackjack;
+      const gain=rewards(profile,round,net,end,getTodayDateString(),bonus);
       const streak = won ? profile.winStreak + 1 : 0;
       const stats = profile.stats || DEFAULT_PLAYER_STATS;
       const totals = round.hands.map(h => bjValue(h.cards).total);
@@ -2622,18 +2624,19 @@ export default function App() {
       };
       const next: PlayerProfile = {
         ...profile, gamesPlayed:profile.gamesPlayed+1, wins:profile.wins+Number(won), winStreak:streak,
-        xp:profile.xp+(won?14:6),
-        stats:{...stats,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
-        blackjack:{games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
+        xp:profile.xp+gain.xp,coins:profile.coins+gain.gold,
+        stats:{...stats,totalCoinsEarned:stats.totalCoinsEarned+gain.gold,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
+        blackjack:{daily:gain.daily,casts:(old?.casts??0)+Number(!!round.spell),duelsWon:(old?.duelsWon??0)+Number(end==='won'),games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
           naturals:(old?.naturals??0)+Number(round.hands[0].status==='blackjack'),lastId:round.id},
         matchHistory:[entry,...(profile.matchHistory||[])].slice(0,12),
-        dailyQuests:advanceDailyQuests(profile.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())
+        dailyQuests:advanceDailyQuests(profile.dailyQuests,{matches_played:1,matches_won:Number(won),spells_cast:Number(!!round.spell)},getTodayDateString())
       };
       savePlayerProfile(next);
       setProfile(next);
       syncProfileToServer(next);
       if (won) soundEngine.playVictory();
       else if (!draw) soundEngine.playDefeat();
+      return gain;
     }} />;
   }
 
@@ -2825,7 +2828,7 @@ export default function App() {
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
               <button type="button" className="bjPortal" onClick={()=>setGameMode('blackjack')}>
-                <strong>Blackjack Kings</strong><span>Desafía a Morgath →</span>
+                <strong>Blackjack Kings</strong><span>Clásico · Duelo arcano →</span>
               </button>
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
@@ -3097,7 +3100,7 @@ export default function App() {
                               {skill.name}
                             </div>
                             <div className="text-[11px] text-stone-300/85 leading-tight mt-0.5">
-                              {skill.shortDesc}
+                              {skill.shortDesc}<small className="block text-amber-200">Blackjack · {spells[skill.id][0]} ◆ · {spells[skill.id][2]}</small>
                             </div>
                           </div>
                         </button>

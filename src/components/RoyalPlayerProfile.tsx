@@ -89,6 +89,8 @@ export class RoyalPlayerProfile extends React.Component<Props,State> {
         <Stat label="Partidas" value={fmt(profile.blackjack?.games??0)}/>
         <Stat label="Victorias" value={fmt(profile.blackjack?.wins??0)}/>
         <Stat label="Empates" value={fmt(profile.blackjack?.draws??0)}/>
+        <Stat label="Duelos ganados" value={fmt(profile.blackjack?.duelsWon??0)}/>
+        <Stat label="Hechizos lanzados" value={fmt(profile.blackjack?.casts??0)}/>
         <Stat label="Blackjacks" value={fmt(profile.blackjack?.naturals??0)}/>
       </div></section>
       <section aria-labelledby="rp-campaign-title"><div className="rp-section-head"><h3 id="rp-campaign-title">Los Cinco Señores</h3><span>{c.campaign}/5 vencidos</span></div><div className="rp-campaign">{CAMPAIGN_BOSSES.map((boss,i)=><div className="rp-boss" data-status={i<c.campaign?'cleared':i===c.campaign?'next':'locked'} key={boss.id}><div className="rp-boss-art"><RoyalChampionArt name={boss.name} avatarId={boss.avatarId} bossId={boss.id}/></div><strong>{boss.name}</strong><small>{i<c.campaign?'Vencido':i===c.campaign?'Disponible':'Bloqueado'}</small></div>)}</div></section>
