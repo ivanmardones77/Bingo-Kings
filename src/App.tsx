@@ -119,6 +119,7 @@ import './royal-legends16.css';
 import './royal-worlds17.css';
 import './royal-immersion20.css';
 import './royal-playability21.css';
+import './royal-kingdom23.css';
 import { RoyalWorldLayer } from './components/RoyalWorld';
 import { worldForEncounter, readWorldOptions, writeWorldOptions, normalizeWorldOptions } from './utils/worldsModel';
 import type { WorldOptions } from './utils/worldsModel';
@@ -2777,24 +2778,24 @@ export default function App() {
       >
         {/* ================= LOBBY ================= */}
         {phase === 'LOBBY' && (
-          <div data-royal-lobby className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div data-royal-lobby data-rk-kingdom className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left / Main Arena + Modes + Grimoire Draft */}
             <section data-lobby-section={lobbySection} className="royal-main-column lg:col-span-7 flex flex-col gap-5">
               <div className="royal-lobby-tabs" role="group" aria-label="Preparación de partida">
-                <button type="button" aria-pressed={lobbySection === 'arena'} aria-controls="royal-lobby-arena" onClick={() => setLobbySection('arena')}><Swords className="w-4 h-4" aria-hidden="true" /><span>Arena</span></button>
+                <button type="button" aria-pressed={lobbySection === 'arena'} aria-controls="royal-lobby-arena" onClick={() => setLobbySection('arena')}><Swords className="w-4 h-4" aria-hidden="true" /><span>Jugar</span></button>
                 <button type="button" aria-pressed={lobbySection === 'grimoire'} aria-controls="royal-lobby-grimoire" onClick={() => setLobbySection('grimoire')}><BookOpen className="w-4 h-4" aria-hidden="true" /><span>Grimorio</span><small>{profile.loadout.length}/3</small></button>
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
               {/* Arena Mode Selector & Launch */}
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
-                  <div className="royal-lobby-intro flex items-start justify-between gap-4">
+                  <div className="royal-lobby-intro rk-hall-hero flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-1.5">
-                        Elige Campo de Batalla · 75 Orbes en Tiempo Real
+                        Bingo de 75 bolas · Elige tu arena
                       </div>
                       <h1 className="font-display text-2xl sm:text-4xl font-black text-[#FAF3E0] leading-tight [text-wrap:balance] drop-shadow">
-                        Duelo de acero, hechizos y Bingo rúnico.
+                        Salón del Reino
                       </h1>
                     </div>
                     <div className="royal-hero-crest hidden sm:block p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.38)] shrink-0">
@@ -2916,6 +2917,9 @@ export default function App() {
                       </button>
                     </div>
 
+                    <details className="rk-match-options">
+                      <summary><span>Opciones de partida</span><small>{softAssistEnabled ? 'Ayuda activa' : 'Sin ayuda'}{relaxedMode ? ' · Relax' : ''}{useTurboStart && profile.freePowerTokens > 0 ? ' · Maná inicial' : ''}</small></summary>
+                      <div className="rk-options-body">
                     <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm rounded-xl bg-[#09070B] border border-amber-400/20 px-3.5 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
                       <input
                         type="checkbox"
@@ -2968,6 +2972,9 @@ export default function App() {
                         </div>
                       </label>
                     </div>
+
+                      </div>
+                    </details>
 
                     <div className="royal-lobby-launch grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
@@ -3077,8 +3084,116 @@ export default function App() {
                 onToggleHaptics={() => setHapticsEnabled(haptics.toggle())}
               />
 
+              {/* Daily Quests, Campaign, Daily Treasure & Chronicle Shortcuts */}
+              <section className="rk-portals-section" aria-label="Explorar el reino">
+                <h2 className="rk-section-title">Explorar el reino</h2>
+                <div className="rk-portals grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  data-rk-portal="missions"
+                  onClick={() => setShowQuestsModal(true)}
+                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                    readyQuestsCount > 0
+                      ? 'bg-gradient-to-b from-amber-500/25 via-amber-900/35 to-[#171109] border border-amber-300 border-b-amber-950 shadow-[0_8px_20px_rgba(245,158,11,0.25)]'
+                      : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Misiones
+                    </div>
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
+                      {readyQuestsCount > 0
+                        ? `${readyQuestsCount} por reclamar`
+                        : `${dailyQuestsState.quests.filter((q) => q.claimed).length}/3 hoy`}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
+                    <ScrollText
+                      className={`w-4 h-4 ${
+                        readyQuestsCount > 0 ? 'text-amber-300' : 'text-amber-300/75'
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  data-rk-portal="map"
+                  onClick={() => setShowCampaignModal(true)}
+                  className="rounded-2xl p-3.5 bg-gradient-to-b from-rose-500/20 via-[#23151B] to-[#120E15] border border-rose-400/30 border-b-4 border-b-[#070509] hover:border-rose-300/60 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Mapa del reino
+                    </div>
+                    <div className="text-[11px] text-rose-200/90 mt-0.5 truncate">
+                      {kingdomProgress.total === kingdomProgress.max ? 'Reino conquistado' : nextCampaignBoss.area}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-rose-400/30 flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4 text-amber-300" />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  data-rk-portal="treasure"
+                  onClick={() => setShowDailyRewards(true)}
+                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                    hasUnclaimedDaily
+                      ? 'bg-gradient-to-b from-emerald-500/25 via-emerald-900/35 to-[#0D1615] border border-emerald-400 border-b-emerald-950 shadow-[0_8px_20px_rgba(16,185,129,0.25)]'
+                      : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Tesoro Diario
+                    </div>
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
+                      {hasUnclaimedDaily
+                        ? '¡Listo hoy!'
+                        : `Racha: ${profile.dailyStreak}d`}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
+                    <Gift
+                      className={`w-4 h-4 ${
+                        hasUnclaimedDaily ? 'text-emerald-300' : 'text-amber-300/70'
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  data-rk-portal="history"
+                  onClick={() => setProfileTab('history')}
+                  className="rounded-2xl p-3.5 bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-4 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Crónica Real
+                    </div>
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
+                      {nobilityRank.title} · Sellos
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
+                    <History className="w-4 h-4 text-amber-300" />
+                  </div>
+                </button>
+                <button type="button" data-rk-portal="collection" onClick={() => setProfileTab('collection')}>
+                  <div className="min-w-0"><div className="font-display font-extrabold">Colección</div><div className="text-[11px]">Tu identidad</div></div><div aria-hidden="true"><Crown className="w-4 h-4"/></div>
+                </button>
+                <button type="button" data-rk-portal="achievements" onClick={() => setProfileTab('achievements')}>
+                  <div className="min-w-0"><div className="font-display font-extrabold">Salón de honor</div><div className="text-[11px]">Logros</div></div><div aria-hidden="true"><Award className="w-4 h-4"/></div>
+                </button>
+                </div>
+              </section>
+
               {/* Private PvP Citadel Room Box */}
-              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
+              <div data-rk-private className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-emerald-300 to-teal-700 border-b-2 border-teal-950 flex items-center justify-center shadow">
@@ -3177,100 +3292,6 @@ export default function App() {
                 );
               })()}
 
-              {/* Daily Quests, Campaign, Daily Treasure & Chronicle Shortcuts */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowQuestsModal(true)}
-                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
-                    readyQuestsCount > 0
-                      ? 'bg-gradient-to-b from-amber-500/25 via-amber-900/35 to-[#171109] border border-amber-300 border-b-amber-950 shadow-[0_8px_20px_rgba(245,158,11,0.25)]'
-                      : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Misiones
-                    </div>
-                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
-                      {readyQuestsCount > 0
-                        ? `${readyQuestsCount} por reclamar`
-                        : `${dailyQuestsState.quests.filter((q) => q.claimed).length}/3 hoy`}
-                    </div>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
-                    <ScrollText
-                      className={`w-4 h-4 ${
-                        readyQuestsCount > 0 ? 'text-amber-300' : 'text-amber-300/75'
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowCampaignModal(true)}
-                  className="rounded-2xl p-3.5 bg-gradient-to-b from-rose-500/20 via-[#23151B] to-[#120E15] border border-rose-400/30 border-b-4 border-b-[#070509] hover:border-rose-300/60 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Mapa del reino
-                    </div>
-                    <div className="text-[11px] text-rose-200/90 mt-0.5 truncate">
-                      {kingdomProgress.total === kingdomProgress.max ? 'Reino conquistado' : nextCampaignBoss.area}
-                    </div>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-rose-400/30 flex items-center justify-center shrink-0">
-                    <Crown className="w-4 h-4 text-amber-300" />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDailyRewards(true)}
-                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
-                    hasUnclaimedDaily
-                      ? 'bg-gradient-to-b from-emerald-500/25 via-emerald-900/35 to-[#0D1615] border border-emerald-400 border-b-emerald-950 shadow-[0_8px_20px_rgba(16,185,129,0.25)]'
-                      : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Tesoro Diario
-                    </div>
-                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
-                      {hasUnclaimedDaily
-                        ? '¡Listo hoy!'
-                        : `Racha: ${profile.dailyStreak}d`}
-                    </div>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
-                    <Gift
-                      className={`w-4 h-4 ${
-                        hasUnclaimedDaily ? 'text-emerald-300' : 'text-amber-300/70'
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setProfileTab('history')}
-                  className="rounded-2xl p-3.5 bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-4 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Crónica Real
-                    </div>
-                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
-                      {nobilityRank.title} · Sellos
-                    </div>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
-                    <History className="w-4 h-4 text-amber-300" />
-                  </div>
-                </button>
-              </div>
             </aside>
           </div>
         )}
