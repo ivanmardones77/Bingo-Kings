@@ -91,6 +91,7 @@ export interface DailyBlessing {
 }
 
 export interface MatchHistoryEntry {
+  blackjackHands?: string;
   id: string;
   playedAt: number;
   opponentName: string;
@@ -240,6 +241,7 @@ export interface PlayerProfile {
   progressionClaimedLevel?: number; // Highest XP-level reward already collected; absent in legacy saves.
   bestScore: number;
   wins: number;
+  blackjack?: { games:number; wins:number; draws:number; naturals:number; lastId:string };
   gamesPlayed: number;
   winStreak: number;
   dailyStreak: number;

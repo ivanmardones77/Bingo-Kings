@@ -239,7 +239,7 @@ export function RoyalChronicleModal({
                           </span>
                         </div>
                         <div className="text-[11px] text-stone-400 mt-0.5">
-                          {entry.arenaName} · {entry.bingosCount} Bingos · {entry.perfects} ¡Perfecto!
+                          {entry.arenaName}{!entry.blackjackHands && <> · {entry.bingosCount} Bingos · {entry.perfects} ¡Perfecto!</>}
                           {entry.wasPvp
                             ? ' · PvP'
                             : entry.bossStage
@@ -248,7 +248,7 @@ export function RoyalChronicleModal({
                         </div>
                       </div>
                       <div className="font-mono-tabular font-black text-right shrink-0 text-[#FAF3E0]">
-                        {entry.playerScore.toLocaleString('es-ES')}{' '}
+                        {entry.blackjackHands || entry.playerScore.toLocaleString('es-ES')}{' '}
                         <span className="text-stone-500">vs</span>{' '}
                         <span className="text-rose-300">
                           {entry.rivalScore.toLocaleString('es-ES')}

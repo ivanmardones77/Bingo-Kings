@@ -138,6 +138,7 @@ import { equipCosmetic } from './utils/cosmeticsModel';
 import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
+import { handValue as bjValue } from './blackjack/blackjackEngine';
 import { BlackjackScreen } from './components/BlackjackScreen';
 import type { DisciplineId } from './kingdom/kingdomCore';
 
@@ -2606,7 +2607,34 @@ export default function App() {
   const nextCampaignBoss = nextAdventureNode(profile);
 
   if (gameMode === 'blackjack') {
-    return <BlackjackScreen onExit={() => setGameMode('bingo')} />;
+    return <BlackjackScreen onExit={() => setGameMode('bingo')} onFinish={(round, net, mode) => {
+      if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
+      const won = net > 0, draw = net === 0;
+      const old = profile.blackjack;
+      const streak = won ? profile.winStreak + 1 : 0;
+      const stats = profile.stats || DEFAULT_PLAYER_STATS;
+      const totals = round.hands.map(h => bjValue(h.cards).total);
+      const entry: MatchHistoryEntry = {
+        id:round.id, playedAt:Date.now(), opponentName:'Morgath',
+        arenaName:mode === 'duel' ? 'Blackjack · Duelo' : 'Blackjack Kings',
+        blackjackHands:totals.join(' / '), playerScore:totals[0], rivalScore:bjValue(round.dealerCards).total,
+        won, draw, bingosCount:0, perfects:0, wasPvp:false
+      };
+      const next: PlayerProfile = {
+        ...profile, gamesPlayed:profile.gamesPlayed+1, wins:profile.wins+Number(won), winStreak:streak,
+        xp:profile.xp+(won?14:6),
+        stats:{...stats,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
+        blackjack:{games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
+          naturals:(old?.naturals??0)+Number(round.hands[0].status==='blackjack'),lastId:round.id},
+        matchHistory:[entry,...(profile.matchHistory||[])].slice(0,12),
+        dailyQuests:advanceDailyQuests(profile.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())
+      };
+      savePlayerProfile(next);
+      setProfile(next);
+      syncProfileToServer(next);
+      if (won) soundEngine.playVictory();
+      else if (!draw) soundEngine.playDefeat();
+    }} />;
   }
 
   return (
@@ -2796,7 +2824,9 @@ export default function App() {
                 <button type="button" aria-pressed={lobbySection === 'grimoire'} aria-controls="royal-lobby-grimoire" onClick={() => setLobbySection('grimoire')}><BookOpen className="w-4 h-4" aria-hidden="true" /><span>Grimorio</span><small>{profile.loadout.length}/3</small></button>
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
-              {/* Arena Mode Selector & Launch */}
+              <button type="button" className="bjPortal" onClick={()=>setGameMode('blackjack')}>
+                <strong>Blackjack Kings</strong><span>Desafía a Morgath →</span>
+              </button>
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
                   <div className="royal-lobby-intro rk-hall-hero flex items-start justify-between gap-4">

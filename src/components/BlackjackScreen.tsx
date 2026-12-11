@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Crown, RotateCcw, Shield, Sparkles } from 'lucide-react';
-import morgathArt from '../assets/royal-champions/morgath.webp';
+import './blackjack.css';
 import {
   canDouble,
   canHit,
@@ -78,54 +77,40 @@ function isRed(suit: Card['suit']): boolean {
   return suit === 'hearts' || suit === 'diamonds';
 }
 
-function PlayingCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
-  if (hidden) return (
-    <div aria-label="Carta oculta" className="relative flex h-24 w-16 sm:h-28 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-indigo-950 via-[#20142d] to-rose-950 shadow-[0_8px_18px_rgba(0,0,0,0.5)]">
-      <div className="absolute inset-1 rounded-lg border border-amber-300/40" />
-      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/50 text-amber-200"><Crown className="h-6 w-6" /></div>
+function Face({c}:{c?:Card}) {
+  if(!c) return <div className="bjCard back" aria-label="Carta oculta"/>;
+  const x = ['spades','hearts','clubs','diamonds'].indexOf(c.suit);
+  const y = ['A','K','Q','J'].indexOf(c.rank);
+  const label = c.rank+' '+suitMark(c.suit);
+  if(y>=0) return <div role="img" aria-label={label} className="bjCard face" style={{backgroundPosition:(x*256+6)/7.8+'% '+(y*384+8)/11.68+'%'}}/>;
+  return <div className="bjCard paper" aria-label={label} style={{color:isRed(c.suit)?'#831c15':'#241814'}}>
+    <b>{c.rank}<br/>{suitMark(c.suit)}</b><strong>{suitMark(c.suit)}</strong><b>{c.rank}<br/>{suitMark(c.suit)}</b>
+  </div>
+}
+function netOf(h:Hand){
+  return h.outcome==='blackjack'?1.5*h.bet:h.outcome==='win'?h.bet:h.outcome==='loss'?-h.bet:0
+}
+function Row({cards,title,hidden=false,active=false,h}:{cards:Card[],title:string,hidden?:boolean,active?:boolean,h?:Hand}){
+  const {total,soft}=handValue(cards);
+  let high=soft;
+  const sum=cards.map(c=>{
+    if(c.rank!=='A')return Number(c.rank)||10;
+    if(!high)return 1;
+    high=false;return 11
+  }).join(' + ');
+  return <section className={'bjRow '+(active?'active':'')}>
+    <div className="bjStack" style={{'--n':cards.length+Number(hidden)} as React.CSSProperties}>
+      {cards.map(c=><Face key={c.id} c={c}/>)}{hidden&&<Face/>}
     </div>
-  );
-  if (!card) return null;
-  const tone = isRed(card.suit) ? 'text-rose-700' : 'text-stone-900';
-  return (
-    <div aria-label={`${card.rank} ${card.suit}`} className={`relative flex h-24 w-16 sm:h-28 sm:w-20 shrink-0 flex-col justify-between rounded-xl border border-amber-900/20 bg-gradient-to-br from-[#fffdf5] to-[#e9dfc9] p-1.5 sm:p-2 shadow-[0_8px_18px_rgba(0,0,0,0.5)] ${tone}`}>
-      <span className="font-display text-sm sm:text-base font-black leading-none">{card.rank}<span className="ml-0.5 text-xs">{suitMark(card.suit)}</span></span>
-      <span aria-hidden="true" className="self-center font-serif text-3xl sm:text-4xl leading-none opacity-90">{suitMark(card.suit)}</span>
-      <span aria-hidden="true" className="self-end rotate-180 font-display text-sm sm:text-base font-black leading-none">{card.rank}<span className="ml-0.5 text-xs">{suitMark(card.suit)}</span></span>
+    <div className="bjTotal"><small>{title}</small>
+      <strong className={total>21?'lost':total===21?'won':''}>{total}{hidden?' + ?':''}</strong>
+      <span>{total>21?(h?'Te pasaste':'Se pasó'):hidden?'Visible':sum}</span>
+      {h?.outcome&&<b className={netOf(h)>0?'won':netOf(h)<0?'lost':''}>{netOf(h)>0?'Ganada':netOf(h)<0?'Perdida':'Empate'}</b>}
     </div>
-  );
+  </section>
 }
 
-function outcomeLabel(outcome?: HandOutcome): string {
-  if (outcome === 'blackjack') return '¡Blackjack! · paga 3:2';
-  if (outcome === 'win') return 'Mano ganada';
-  if (outcome === 'push') return 'Empate · apuesta devuelta';
-  if (outcome === 'loss') return 'Mano perdida';
-  return '';
-}
-
-function PlayerHand({ hand, index, active, dealer = false }: { hand: Hand; index: number; active?: boolean; dealer?: boolean }) {
-  const value = handValue(hand.cards);
-  return (
-    <div className={`min-w-0 rounded-2xl border p-3 sm:p-4 transition-colors ${active ? 'border-amber-300/80 bg-amber-300/10 shadow-[0_0_24px_rgba(245,158,11,0.12)]' : 'border-white/10 bg-black/10'}`}>
-      <div className="mb-2 flex min-h-5 items-center justify-between gap-2 text-xs text-stone-300">
-        <span className="font-display font-bold text-amber-100">{dealer ? 'Crupier' : `Tu mano ${index + 1}`}</span>
-        <span>{!dealer && `Apuesta ${hand.bet} fichas`}</span>
-      </div>
-      <div className="flex min-h-24 flex-wrap items-center justify-center gap-2 sm:min-h-28">
-        {hand.cards.map((card) => <PlayingCard key={card.id} card={card} />)}
-      </div>
-      <div className="mt-2 flex min-h-5 items-center justify-between text-xs">
-        <span className="font-mono-tabular font-bold text-stone-200">{value.total}{value.soft && value.total < 21 ? ' suave' : ''}</span>
-        <span className={hand.outcome === 'loss' || hand.status === 'busted' ? 'text-rose-300' : hand.outcome === 'win' || hand.outcome === 'blackjack' ? 'text-emerald-300' : 'text-amber-200'}>
-          {hand.outcome ? outcomeLabel(hand.outcome) : hand.status === 'busted' ? 'Pasado' : hand.status === 'blackjack' ? 'Blackjack natural' : active ? 'Tu turno' : hand.status === 'stood' ? 'Plantado' : ''}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-export function BlackjackScreen({ onExit }: { onExit: () => void }) {
+export function BlackjackScreen({onExit,onFinish}:{onExit:()=>void,onFinish:(round:BlackjackRound, net:number,mode:string)=>void}) {
   const [shoe, setShoe] = useState<Card[]>(() => createShoe());
   const [chips, setChips] = useState(STARTING_CHIPS);
   const [bet, setBet] = useState(50);
@@ -141,7 +126,8 @@ export function BlackjackScreen({ onExit }: { onExit: () => void }) {
 
   useEffect(() => {
     if (!round || round.stage !== 'dealer') return;
-    setRound(playDealer(round));
+    const t = window.setTimeout(()=>setRound(playDealer(round)),450);
+    return ()=>clearTimeout(t);
   }, [round]);
 
   useEffect(() => {
@@ -161,6 +147,7 @@ export function BlackjackScreen({ onExit }: { onExit: () => void }) {
       return acc;
     }, { wins: 0, losses: 0, pushes: 0, blackjacks: 0 });
     setChips(round.bankroll);
+    onFinish(round, net, mode);
     setStats((previous) => {
       const next = {
         ...previous,
@@ -174,8 +161,8 @@ export function BlackjackScreen({ onExit }: { onExit: () => void }) {
       return next;
     });
     if (mode === 'duel') {
-      const playerWins = result.wins > result.losses;
-      const guardianWins = result.losses > result.wins;
+      const playerWins = net > 0;
+      const guardianWins = net < 0;
       setDuel((previous) => ({
         player: previous.player + (playerWins ? 1 : 0),
         guardian: previous.guardian + (guardianWins ? 1 : 0),
@@ -187,7 +174,7 @@ export function BlackjackScreen({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (!duelComplete || recordedDuel.current) return;
     recordedDuel.current = true;
-    const playerWon = duel.player >= TARGET_WINS;
+    const playerWon = duel.player > duel.guardian;
     setStats((previous) => {
       const next = { ...previous, duelsPlayed: previous.duelsPlayed + 1, duelsWon: previous.duelsWon + (playerWon ? 1 : 0) };
       saveStats(next);
@@ -224,106 +211,43 @@ export function BlackjackScreen({ onExit }: { onExit: () => void }) {
     setRound(null);
   };
 
-  const currentHand = round?.hands[round.activeHandIndex];
-  const hiddenHoleCard = round?.stage === 'player';
-  const dealerHand: Hand | null = round ? {
-    id: `${round.id}-dealer`, cards: hiddenHoleCard ? round.dealerCards.slice(0, 1) : round.dealerCards,
-    bet: 0, status: 'stood', fromSplit: false, splitAces: false, firstAction: false,
-  } : null;
-  const message = round?.stage === 'player' ? 'Elige tu acción.'
-    : round?.stage === 'dealer' ? 'El crupier revela su mano…'
-    : round?.stage === 'paid' ? 'Reparto liquidado.'
-    : 'Elige tu apuesta y reparte.';
-
-  return (
-    <main className="fixed inset-0 z-[60] overflow-y-auto bg-[#09080b] text-[#FAF5E8]">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_25%,rgba(128,75,31,0.22),transparent_58%),linear-gradient(180deg,#100d12,#08070a)]" />
-      <div className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col px-3 pb-5 sm:px-6 sm:pb-8">
-        <header className="flex items-center justify-between gap-2 border-b border-amber-200/20 py-3 sm:py-4">
-          <button type="button" onClick={onExit} className="flex min-h-10 items-center gap-2 rounded-xl border border-amber-200/20 bg-black/25 px-3 text-xs sm:text-sm text-stone-200 hover:text-amber-100" aria-label="Volver al bingo">
-            <ArrowLeft className="h-4 w-4" /><span className="hidden xs:inline">Volver al Reino</span><span className="xs:hidden">Salir</span>
-          </button>
-          <div className="text-center">
-            <div className="font-display text-[10px] sm:text-xs font-bold tracking-[0.22em] text-amber-300/80">ROYAL KINGDOMS</div>
-            <h1 className="font-display text-base sm:text-xl font-black tracking-wide">BLACKJACK <span className="text-amber-300">KINGS</span></h1>
-          </div>
-          <button type="button" onClick={() => setShowRules((value) => !value)} className="flex min-h-10 items-center gap-2 rounded-xl border border-amber-200/20 bg-black/25 px-3 text-xs sm:text-sm text-stone-200 hover:text-amber-100" aria-expanded={showRules}>
-            <BookOpen className="h-4 w-4" /><span className="hidden sm:inline">Reglas</span>
-          </button>
-        </header>
-
-        <section className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/15 bg-[#151118]/85 px-3 py-2.5 sm:my-4 sm:px-5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-200/40 bg-amber-300/10 text-amber-200"><Sparkles className="h-4 w-4" /></span>
-            <div><div className="text-[10px] uppercase tracking-[0.12em] text-stone-400">Fichas de práctica</div><div className="font-mono-tabular text-lg font-black text-amber-100">{currentBankroll.toLocaleString('es-ES')}</div></div>
-          </div>
-          <div className="flex items-center gap-2 text-[10px] sm:text-xs text-stone-400"><Shield className="h-4 w-4 text-emerald-300" /><span>No son oro y no se convierten en moneda.</span></div>
-          <div className="hidden sm:block text-right text-[10px] text-stone-500">Récord local · {stats.handsWon} ganadas / {stats.handsPlayed} manos</div>
-        </section>
-
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-center">
-          <button type="button" onClick={beginPractice} disabled={Boolean(round && !round.hands.every((hand) => hand.outcome))} aria-pressed={mode === 'practice'} className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${mode === 'practice' ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-400'} disabled:opacity-40`}>Práctica</button>
-          <button type="button" onClick={newDuel} disabled={Boolean(round && !round.hands.every((hand) => hand.outcome))} aria-pressed={mode === 'duel'} className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${mode === 'duel' ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-400'} disabled:opacity-40`}>Duelo · primero en ganar 2</button>
-        </div>
-
-        {showRules && <aside className="my-3 rounded-2xl border border-amber-200/25 bg-[#17131a]/95 p-4 text-xs leading-relaxed text-stone-300 sm:text-sm">
-          <h2 className="mb-2 font-display font-bold text-amber-100">Reglas de esta mesa</h2>
-          <p>Zapato de 6 barajas. El crupier se planta en todo 17, incluido 17 suave. Blackjack natural paga 3:2; empate devuelve la apuesta. Puedes pedir, plantarte, doblar en tus dos primeras cartas y dividir parejas hasta cuatro manos. Se permite doblar después de dividir; los ases divididos reciben una carta y se plantan. Un 21 tras dividir no cuenta como blackjack natural. Sin seguro ni rendición.</p>
-        </aside>}
-
-        <section className="relative my-3 flex-1 overflow-hidden rounded-[2rem] border border-amber-200/25 bg-[radial-gradient(ellipse_at_center,#1b563d_0%,#12402f_52%,#0a241b_100%)] p-3 shadow-[inset_0_0_70px_rgba(0,0,0,0.42),0_18px_45px_rgba(0,0,0,0.4)] sm:my-4 sm:rounded-[3rem] sm:p-6">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[1.5rem] border border-amber-200/15 sm:inset-5 sm:rounded-[2.4rem]" />
-          <div className="relative mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
-            <div className="flex min-h-32 items-center gap-3 rounded-2xl border border-white/10 bg-black/10 p-2.5 sm:min-h-40 sm:gap-5 sm:p-4">
-              <img src={morgathArt} alt="Morgath, guardián de la mesa" className="h-20 w-16 shrink-0 rounded-xl border border-amber-200/30 object-cover object-top sm:h-28 sm:w-24" />
-              <div className="min-w-0 flex-1">
-                <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-display text-sm font-bold text-amber-100 sm:text-lg">Morgath</span><span className="rounded-full border border-rose-200/20 bg-rose-950/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-rose-100/80">Guardián · crupier S17</span></div>
-                <div className="flex flex-wrap gap-2">{dealerHand?.cards.map((card) => <PlayingCard key={card.id} card={card} />)}{hiddenHoleCard && <PlayingCard hidden />}</div>
-                {dealerHand && !hiddenHoleCard && <div className="mt-1 text-[10px] text-stone-200">Total {handValue(round!.dealerCards).total}{handValue(round!.dealerCards).soft ? ' suave' : ''}</div>}
-              </div>
-              {mode === 'duel' && <div className="hidden min-w-20 text-center sm:block"><div className="font-display text-[10px] uppercase tracking-widest text-stone-300">Duelo</div><div className="font-mono-tabular text-2xl font-black text-amber-100">{duel.player} : {duel.guardian}</div></div>}
-            </div>
-
-            <div className="mx-auto flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-amber-100/65"><span className="h-px w-8 bg-amber-100/20" /> Mesa real · sin apuestas reales <span className="h-px w-8 bg-amber-100/20" /></div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              {round?.hands.map((hand, index) => <PlayerHand key={hand.id} hand={hand} index={index} active={round.stage === 'player' && index === round.activeHandIndex} />)}
-              {!round && <div className="col-span-full flex min-h-36 flex-col items-center justify-center rounded-2xl border border-amber-100/10 bg-black/10 text-center">
-                <Crown className="mb-2 h-7 w-7 text-amber-200/80" /><p className="font-display text-sm font-bold text-amber-100">La mesa está lista</p><p className="mt-1 text-xs text-stone-300">Elige una apuesta y reparte para empezar.</p>
-              </div>}
-            </div>
-          </div>
-        </section>
-
-        <footer className="rounded-2xl border border-white/10 bg-[#151118]/90 p-3 sm:p-4">
-          <div className="flex min-h-5 items-center justify-between gap-2 text-xs text-stone-300"><span>{message}</span>{round && round.stage === 'player' && <span className="font-mono-tabular text-amber-200">Mano {round.activeHandIndex + 1} / {round.hands.length}</span>}</div>
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {!round || round.hands.every((hand) => hand.outcome) ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-xs text-stone-400">Apuesta</span>
-                {[20, 50, 100].map((amount) => <button key={amount} type="button" disabled={mode === 'duel'} onClick={() => setBet(amount)} aria-pressed={bet === amount} className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${bet === amount ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-300'} disabled:opacity-70`}>{amount}</button>)}
-                <span className="text-[10px] text-stone-500">fichas</span>
-              </div>
-            ) : <div className="text-xs text-stone-400">Apuesta actual: <span className="font-mono-tabular font-bold text-amber-100">{currentHand?.bet ?? bet}</span> fichas</div>}
-            {round && round.hands.every((hand) => hand.outcome) && mode === 'duel' && <div className="text-xs font-bold text-amber-100">{duelComplete ? (duel.player >= TARGET_WINS ? '¡Has vencido a Morgath!' : 'Morgath conserva la mesa.') : `Duelo ${duel.player} : ${duel.guardian}`}</div>}
-          </div>
-
-          {chips < bet && (!round || round.hands.every((hand) => hand.outcome)) && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300/20 bg-rose-950/20 px-3 py-2 text-xs text-rose-100/80"><span>Se agotaron las fichas de práctica.</span><button type="button" onClick={() => setChips(STARTING_CHIPS)} className="rounded-lg border border-amber-200/30 px-3 py-1.5 font-bold text-amber-100">Reponer 500 fichas</button></div>}
-
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:justify-center">
-            {(!round || round.hands.every((hand) => hand.outcome)) ? <>
-              {mode === 'duel' && duelComplete ? <button type="button" onClick={newDuel} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-300/15 px-5 font-display text-sm font-black text-amber-100 sm:min-w-52"><RotateCcw className="h-4 w-4" /> Nuevo duelo</button>
-                : <button type="button" onClick={start} disabled={chips < bet} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200/70 border-b-4 border-b-amber-950 bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 px-5 font-display text-sm font-black text-stone-950 shadow-lg disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-52"><Sparkles className="h-4 w-4" /> Repartir</button>}
-            </> : <>
-              <button type="button" onClick={() => perform(hit)} disabled={!round || !canHit(round)} className="min-h-11 rounded-xl border border-amber-200/40 bg-[#211b24] px-4 font-display text-sm font-bold text-amber-100 disabled:opacity-40">Pedir carta</button>
-              <button type="button" onClick={() => perform(stand)} disabled={!round || !canHit(round)} className="min-h-11 rounded-xl border border-white/15 bg-black/25 px-4 font-display text-sm font-bold text-stone-100 disabled:opacity-40">Plantarse</button>
-              <button type="button" onClick={() => perform(doubleDown)} disabled={!round || !canDouble(round)} className="min-h-11 rounded-xl border border-emerald-200/25 bg-emerald-950/35 px-4 font-display text-sm font-bold text-emerald-100 disabled:opacity-35">Doblar</button>
-              <button type="button" onClick={() => perform(splitPair)} disabled={!round || !canSplit(round)} className="min-h-11 rounded-xl border border-violet-200/25 bg-violet-950/30 px-4 font-display text-sm font-bold text-violet-100 disabled:opacity-35">Dividir</button>
-            </>}
-          </div>
-          <div className="mt-2 flex items-center justify-center gap-1 text-center text-[9px] text-stone-500 sm:text-[10px]">{mode === 'duel' ? 'Gana 2 de hasta 3 manos para vencer a Morgath. Sin recompensas de oro.' : 'La práctica no altera tu oro, perfil ni progreso de Bingo.'}</div>
-        </footer>
+  const paid=!!round?.hands.every(h=>h.outcome);
+  const net=round?.hands.reduce((n,h)=>n+netOf(h),0)??0;
+  const busy=!!round&&!paid;
+  const playing=round?.stage==='player';
+  const low=currentBankroll<10;
+  const split=round && round.hands.length>1;
+  const verdict=net>0?(round?.hands[0].outcome==='blackjack'?'¡Blackjack!':'¡Has ganado!'):net<0?'Has perdido':'Empate';
+  return <main className="bjRoom">
+    <header><button onClick={onExit} disabled={busy}>‹ Lobby</button>
+      <strong>Blackjack Kings</strong><button onClick={()=>setShowRules(true)}>Reglas</button></header>
+    <nav><button disabled={busy} aria-pressed={mode==='practice'} onClick={beginPractice}>Clásico</button>
+      <button disabled={busy} aria-pressed={mode==='duel'} onClick={newDuel}>Duelo {mode==='duel'&&duel.player+' – '+duel.guardian}</button>
+      <b>◉ {currentBankroll} fichas</b></nav>
+    {!round?<article className="bjWelcome"><div><small>LA MESA DEL CARTÓGRAFO</small>
+      <h1>Morgath</h1><p>{mode==='duel'?'Gana más repartos que Morgath en tres rondas.':'Acércate a 21 sin pasarte.'}</p>
+      <p>Blackjack paga 3 a 2</p><p>{stats.handsWon} victorias en {stats.handsPlayed} manos</p></div></article>:
+    <article className="bjFelt">
+      <Row title="Morgath" cards={playing?round.dealerCards.slice(0,1):round.dealerCards} hidden={playing}/>
+      <div role="status" className={'bjSignal '+(paid?net>0?'win':net<0?'loss':'tie':'')}>
+        <strong>{paid?verdict:playing?(split?'Turno · Mano '+(round.activeHandIndex+1):'Tu turno'):'Turno de Morgath'}</strong>
+        <span>{paid?(net>0?'+':'')+net+' fichas · +'+(net>0?14:6)+' XP':'Apuesta · '+round.hands.reduce((a,h)=>a+h.bet,0)}</span>
       </div>
-    </main>
-  );
+      <div className={'bjHands count'+round.hands.length}>{round.hands.map((h,i)=><Row key={h.id} cards={h.cards} h={h} title={split?'Mano '+(i+1):'Tú'} active={!!split&&playing&&i===round.activeHandIndex}/>)}</div>
+    </article>}
+    <footer>{busy&&round?<><button className="primary" disabled={!canHit(round)} onClick={()=>perform(hit)}>Pedir</button>
+      <button className="stand" disabled={!canHit(round)} onClick={()=>perform(stand)}>Plantarse</button>
+      <button disabled={!canDouble(round)} onClick={()=>perform(doubleDown)}>Doblar</button>
+      <button disabled={!canSplit(round)} onClick={()=>perform(splitPair)}>Dividir</button></>:
+      duelComplete?<><b>{duel.player===duel.guardian?'Duelo empatado':duel.player>duel.guardian?'Duelo ganado':'Duelo perdido'}</b><button className="primary" onClick={newDuel}>Otro duelo</button></>:
+      low?<button className="primary" onClick={()=>{setChips(500);setBet(50);setRound(null)}}>Recargar 500 fichas gratis</button>:
+      <>{[10,20,50,100].map(v=><button key={v} disabled={v>currentBankroll} className="chip" aria-pressed={bet===v} onClick={()=>setBet(v)}>{v}</button>)}
+      <button className="primary" disabled={bet>currentBankroll} onClick={start}>{bet>currentBankroll?'Baja la apuesta':'Repartir · '+bet}</button></>}</footer>
+    {showRules&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setShowRules(false)}><h2>Reglas de la mesa</h2>
+      <p>Supera a Morgath sin pasar de 21. El as vale 1 u 11. Las figuras valen 10. Morgath se planta con 17, incluso con un as que vale 11.</p>
+      <p>Doblar duplica la apuesta y da una carta. Puedes dividir parejas hasta tener cuatro manos. Los ases divididos solo reciben una carta. Un 21 inicial sin dividir paga 3 a 2.</p>
+      <p>Cada reparto cuenta para el perfil y las misiones. El balance de fichas decide el resultado. En duelo gana quien lidere tras tres repartos o llegue antes a dos victorias.</p>
+      <p>Las fichas son virtuales y se reinician al salir. No afectan al oro.</p>
+      <button onClick={()=>setShowRules(false)}>Volver a la mesa</button></dialog>}
+  </main>
 }
