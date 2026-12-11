@@ -1,4 +1,6 @@
 import { PowerUpId } from '../types/game';
+import { worldForId } from './worldsModel';
+import type { WorldMusic } from './worldsModel';
 
 const PENTATONIC_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
@@ -16,6 +18,8 @@ class SoundEngine {
   private musicIntensity: MusicIntensity = 'lobby';
   private musicTimer: ReturnType<typeof setTimeout> | null = null;
   private musicStep: number = 0;
+  private worldMusicId: string | undefined;
+  private worldMusic: WorldMusic | undefined;
 
   constructor() {
     try {
@@ -125,6 +129,15 @@ class SoundEngine {
     this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
   }
 
+  // Only selects musical parameters; the existing audio bus and timer remain in charge.
+  public setWorldMusic(id?: string) {
+    const world = worldForId(id);
+    if (world?.id === this.worldMusicId) return;
+    this.worldMusicId = world?.id;
+    this.worldMusic = world?.music;
+    this.musicStep = 0;
+  }
+
   public setMusicIntensity(intensity: MusicIntensity) {
     this.musicIntensity = intensity;
   }
@@ -141,14 +154,15 @@ class SoundEngine {
 
       if (!this.muted && this.ctx && this.musicBus) {
         const now = this.ctx.currentTime;
-        const notes =
-          this.musicIntensity === 'tension' ? TENSION_LUTE_NOTES : DORIAN_LUTE_NOTES;
+        const notes = this.worldMusic
+          ? (this.musicIntensity === 'tension' ? this.worldMusic.tension : this.worldMusic.notes)
+          : (this.musicIntensity === 'tension' ? TENSION_LUTE_NOTES : DORIAN_LUTE_NOTES);
         const note = notes[this.musicStep % notes.length];
 
         // Gentle plucked medieval lute/harp voice
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'triangle';
+        osc.type = this.worldMusic?.voice ?? 'triangle';
         osc.frequency.setValueAtTime(note, now);
         const noteVol = this.musicIntensity === 'tension' ? 0.055 : 0.045;
         const noteDur = this.musicIntensity === 'lobby' ? 0.72 : 0.48;
@@ -162,8 +176,9 @@ class SoundEngine {
 
         // Warm low drone root/fifth on downbeats
         if (this.musicStep % 4 === 0) {
-          const bassFreq =
-            this.musicIntensity === 'tension' && this.musicStep % 8 === 4
+          const bassFreq = this.worldMusic
+            ? this.worldMusic.bass[this.musicStep % 8 === 0 ? 0 : 1]
+            : this.musicIntensity === 'tension' && this.musicStep % 8 === 4
               ? 164.81 // E3
               : this.musicStep % 8 === 0
               ? 146.83 // D3
@@ -205,7 +220,7 @@ class SoundEngine {
           : this.musicIntensity === 'battle'
           ? 560
           : 880;
-      this.musicTimer = setTimeout(scheduleNext, stepMs);
+      this.musicTimer = setTimeout(scheduleNext, Math.round(stepMs * (this.worldMusic?.tempo ?? 1)));
     };
 
     scheduleNext();

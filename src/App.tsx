@@ -116,6 +116,10 @@ import './royal-progression13.css';
 import './royal-forge14.css';
 import './royal-adventure15.css';
 import './royal-legends16.css';
+import './royal-worlds17.css';
+import { RoyalWorldLayer } from './components/RoyalWorld';
+import { worldForEncounter, readWorldOptions, writeWorldOptions, normalizeWorldOptions } from './utils/worldsModel';
+import type { WorldOptions } from './utils/worldsModel';
 import { RoyalLegendHUD, RoyalLegendIntro } from './components/RoyalLegend';
 import { legendPlan, interruption, rivalMarkChance, subtractBounded } from './utils/legendsModel';
 import type { LegendCast, LegendResolution } from './utils/legendsModel';
@@ -229,6 +233,12 @@ export default function App() {
   );
   const [useTurboStart, setUseTurboStart] = useState(false);
   const [activeBoss, setActiveBoss] = useState<CampaignBoss | null>(null);
+  const [worldOptions, setWorldOptions] = useState(readWorldOptions);
+  const updateWorldOptions = useCallback((options: WorldOptions) => {
+    const next = normalizeWorldOptions(options);
+    setWorldOptions(next);
+    writeWorldOptions(next);
+  }, []);
   const [lobbySection, setLobbySection] = useState<'arena' | 'grimoire' | 'relics'>('arena');
   const [joinCodeInput, setJoinCodeInput] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -724,6 +734,14 @@ export default function App() {
     () => nearBingoCellKeysPerCard.some((s) => s.size > 0),
     [nearBingoCellKeysPerCard]
   );
+
+  // Territory ambience is presentation only, and never applies to PvP.
+  const sceneWorld = worldForEncounter(activeBoss?.id, phase, isPvpMatch);
+  const worldMusicId = sceneWorld?.id;
+  useEffect(() => {
+    soundEngine.setWorldMusic(worldMusicId);
+    return () => soundEngine.setWorldMusic(undefined);
+  }, [worldMusicId]);
 
   // Adaptive medieval soundtrack intensity
   useEffect(() => {
@@ -2596,7 +2614,8 @@ export default function App() {
           referrerPolicy="no-referrer"
           className="royal-hall-image w-full h-full object-cover object-center opacity-55"
         />
-        <div className="royal-hall-scrim absolute inset-0 bg-gradient-to-b from-[#09070B]/78 via-[#0C0A0F]/68 to-[#08060A]/90" />
+        {sceneWorld && <RoyalWorldLayer key={sceneWorld.id} world={sceneWorld} options={worldOptions} />}
+        <div data-rw-scene={sceneWorld ? 'true' : undefined} className="royal-hall-scrim absolute inset-0 bg-gradient-to-b from-[#09070B]/78 via-[#0C0A0F]/68 to-[#08060A]/90" />
       </div>
 
       <VictoryCelebrationCanvas
@@ -3323,7 +3342,7 @@ export default function App() {
             <div className="royal-champions-versus royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
               <div className="rounded-[23px] bg-gradient-to-b from-[#231B26] via-[#16121A] to-[#0D0A10] p-8 text-center shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
                 <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-2">
-                  {activeArena.name}
+                  {sceneWorld ? `${sceneWorld.area} · ${sceneWorld.climate}` : activeArena.name}
                 </div>
                 <h2 className="font-display text-2xl font-black text-[#FAF3E0] mb-6 drop-shadow">
                   ¡Retador en la Arena!
@@ -4177,6 +4196,8 @@ export default function App() {
       {showCampaignModal && (
         <CampaignModal
           profile={profile}
+          worldOptions={worldOptions}
+          onWorldOptions={updateWorldOptions}
           onChallengeBoss={startCampaignBoss}
           onClose={() => setShowCampaignModal(false)}
         />
