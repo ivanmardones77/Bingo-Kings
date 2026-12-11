@@ -1,3 +1,10 @@
+import {court,trick,warning} from '../blackjack/conquest';
+import smith from '../assets/royal-collection/smith.webp';
+import archer from '../assets/royal-collection/archer.webp';
+import captain from '../assets/royal-collection/captain.webp';
+import scribe from '../assets/royal-collection/scribe.webp';
+import sovereign from '../assets/royal-collection/sovereign.webp';
+const portraits={smith,archer,captain,scribe,sovereign};
 import {cast,spells,relics,type Finish,type rewards} from '../blackjack/arcana';
 import type {PowerUpId,RelicId,PlayerProfile} from '../types/game';
 import {getTodayDateString,POWERUP_CATALOG} from '../utils/bingoEngine';
@@ -115,11 +122,15 @@ function Row({cards,title,hidden=false,active=false,h}:{cards:Card[],title:strin
   </section>
 }
 
-type Gain=ReturnType<typeof rewards>;
+type Gain=ReturnType<typeof rewards>&{prize?:string};
 export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
   profile:PlayerProfile; equipped:RelicId[]; onEquip:(ids:PowerUpId[])=>void; onExit:()=>void;
-  onFinish:(round:BlackjackRound,net:number,mode:string,end:Finish,bonus:ReturnType<typeof relics>)=>Gain|undefined
+  onFinish:(round:BlackjackRound,net:number,mode:string,end:Finish,bonus:ReturnType<typeof relics>,stage:number)=>Gain|undefined
 }) {
+  const [stage,setStage]=useState(-1);
+  const [mapOpen,setMapOpen]=useState(false);
+  const boss=court[stage];
+  const cleared=profile.blackjack?.cleared??0;
   const bonus=relics(profile,equipped);
   const [mana,setMana]=useState(30);
   const [gain,setGain]=useState<Gain>();
@@ -167,7 +178,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
     const arcane=mode==='duel';
     const us=duel.player+Number(net>0), them=duel.guardian+Number(net<0);
     const end=arcane&&(us>=3||them>=3||duel.rounds>=4);
-    setGain(onFinish(round,net,mode,end?(us===them?'draw':us>them?'won':'lost'):undefined,bonus));
+    setGain(onFinish(round,net,mode,end?(us===them?'draw':us>them?'won':'lost'):undefined,bonus,stage));
     if(arcane)setMana(m=>Math.min(100,m+10+bonus.hourglass+(net>0?15:net<0?bonus.phoenix:0)+(round.hands.some(h=>handValue(h.cards).total===21)?20:0)));
     setStats((previous) => {
       const next = {
@@ -210,7 +221,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
       const next = startRound(nextShoe, currentBankroll, bet, `bj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       setGain(undefined);
       setShoe(next.shoe);
-      setRound(next);
+      setRound({...next,trick:ability,sealed:ability==='seal'?profile.loadout[seal]:undefined});
     } catch { /* The table displays the available chip balance and never alters kingdom gold. */ }
   };
 
@@ -218,7 +229,11 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
     setRound((current) => current ? action(current) : current);
   };
 
-  const newDuel = () => {
+  const newDuel = (target=-1) => {
+    if(target>cleared)return;
+    setStage(target);
+    setMapOpen(false);
+    setGain(undefined);
     setMana(30+bonus.chalice);
     setChips(500);
     setMode('duel');
@@ -229,7 +244,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
   };
 
   const beginPractice = () => {
-    setMode('practice');
+    setStage(-1);setGain(undefined);setMode('practice');
     recordedDuel.current = false;
     setDuel({ player: 0, guardian: 0, rounds: 0 });
     setRound(null);
@@ -238,6 +253,10 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
   const paid=!!round?.hands.every(h=>h.outcome);
   const net=round?.hands.reduce((n,h)=>n+netOf(h),0)??0;
   const busy=!!round&&!paid;
+  const number=Math.min(5,duel.rounds+1);
+  const ability=trick(stage,number);
+  const seal=(number-1)%3;
+  const dealer=boss?.name??'Morgath';
   const playing=round?.stage==='player';
   const low=currentBankroll<10;
   const split=round && round.hands.length>1;
@@ -256,30 +275,44 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
   const msg=round?.spell==='scan'&&round.shoe[0]&&round.shoe.length===shoe.length
     ? 'Siguiente: '+round.shoe[0].rank+suitMark(round.shoe[0].suit)
     :round?.spell==='shield'&&round.shieldUsed?'Égida usada':round?.spell?spells[round.spell][1]:'';
-  return <main className={'bjRoom'+(arcane?' arcane':'')}>
+  return <main className={'bjRoom'+(arcane?' arcane':'')+(boss?' conquest':'')}>
     <header><button onClick={onExit} disabled={busy}>‹ Lobby</button>
       <strong>Blackjack Kings</strong><button onClick={()=>setShowRules(true)}>Guía ✦</button></header>
-    <nav><button disabled={busy} aria-pressed={mode==='practice'} onClick={beginPractice}>Clásico</button>
-      <button disabled={busy||arcane} aria-pressed={arcane} onClick={newDuel}>{arcane?'Duelo '+duel.player+' – '+duel.guardian:'Duelo arcano'}</button>
-      <b>◉ {currentBankroll} fichas</b></nav>
-    {!round?<article className="bjWelcome"><div><small>LA MESA DEL CARTÓGRAFO</small>
-      <h1>Morgath</h1><p>{mode==='duel'?'Hasta cinco rondas. Llega a tres victorias o termina en cabeza.':'Acércate a 21 sin pasarte.'}</p>
+    {mapOpen&&<dialog className="courtMap" aria-label="Conquista" ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setMapOpen(false)}>
+      <h2>La ruta de la corona · {cleared}/5</h2>
+      <p>Gana tres rondas o termina en cabeza tras cinco. Cada primera conquista otorga 500 de oro fuera del límite diario y mejora una reliquia. A nivel 5 recibes dos sellos.</p>
+      {court.map((b,i)=><button key={b.art} disabled={i>cleared} onClick={()=>newDuel(i)}>
+        <img src={portraits[b.art]} alt=""/><span><b>{i+1} · {b.name} — {b.land}</b><small>{b.hint}</small>
+        <em>{i<cleared?'✓ Conquistado · Repetir':i>cleared?'Bloqueado · '+b.prize:'Desafiar · '+b.prize}</em></span>
+      </button>)}
+      <button onClick={()=>setMapOpen(false)}>Volver</button>
+    </dialog>}
+    <nav className="courtNav"><button disabled={busy} aria-pressed={mode==='practice'} onClick={beginPractice}>Clásico</button>
+      <button disabled={busy||(arcane&&!boss)} aria-pressed={arcane&&!boss} onClick={()=>newDuel()}>{arcane&&!boss?'Duelo '+duel.player+' – '+duel.guardian:'Duelo'}</button>
+      <button disabled={busy} aria-pressed={!!boss} onClick={()=>setMapOpen(true)}>{boss?'⚜ '+duel.player+' – '+duel.guardian:'Conquista '+cleared+'/5'}</button>
+      <b aria-label="Fichas">◉ {currentBankroll}</b></nav>
+    {boss&&<div className="courtBanner" role="status"><img alt="" src={portraits[boss.art]}/><div>
+      <strong>{dealer} · {duelComplete?(duel.player>duel.guardian?'Victoria':duel.player===duel.guardian?'Empate':'Derrota'):(paid?'Próxima ronda ':'Ronda ')+number+'/5'}</strong>
+      <small>{duelComplete?(gain?.prize?'Primera conquista · '+gain.prize:boss.land):warning[ability]+(ability==='seal'?' '+(seal+1):'')}</small>
+    </div></div>}
+    {!round?<article className="bjWelcome" style={boss?{backgroundImage:'linear-gradient(90deg,#100b09eb,#100b0920), linear-gradient(0deg,#100b09aa,transparent),url('+portraits[boss.art]+')',backgroundPosition:'center 30%'}:undefined}><div><small>{boss?boss.land:'LA MESA DEL CARTÓGRAFO'}</small>
+      <h1>{dealer}</h1><p>{boss?boss.hint:mode==='duel'?'Hasta cinco rondas. Llega a tres victorias o termina en cabeza.':'Acércate a 21 sin pasarte.'}</p>
       <p>Blackjack paga 3 a 2</p><button onClick={()=>setShowRules(true)}>Misiones · {daily?.gold??0}/450 oro</button><p>{stats.handsWon} victorias en {stats.handsPlayed} manos</p></div></article>:
     <article className="bjFelt">
       {round.spell&&<div key={round.id+round.spell} aria-hidden="true" className={'bjBurst '+round.spell}><RoyalSpellArt id={round.spell}/></div>}
-      {arcane&&<div key={round.id+String(paid)} className={'morgReaction '+(paid?net>0?'defeat':'proud':'')} aria-hidden="true"/>}
-      <Row title="Morgath" cards={playing?round.dealerCards.slice(0,1):round.dealerCards} hidden={playing}/>
+      {arcane&&!boss&&<div key={round.id+String(paid)} className={'morgReaction '+(paid?net>0?'defeat':'proud':'')} aria-hidden="true"/>}
+      <Row title={dealer} cards={playing?round.dealerCards.slice(0,1):round.dealerCards} hidden={playing}/>
       <div role="status" className={'bjSignal '+(paid?net>0?'win':net<0?'loss':'tie':'')}>
-        <strong>{paid?verdict:playing?(split?'Turno · Mano '+(round.activeHandIndex+1):'Tu turno'):'Turno de Morgath'}</strong>
-        <span>{paid?(net>0?'+':'')+net+' fichas · +'+(gain?.xp??0)+' XP'+(gain?.gold?' · +'+gain.gold+' oro':'')+(gain?.goals?' · Misión ✓':''):'Apuesta · '+round.hands.reduce((a,h)=>a+h.bet,0)}</span>
+        <strong>{paid?verdict:playing?(split?'Turno · Mano '+(round.activeHandIndex+1):'Tu turno'):'Turno de '+dealer}</strong>
+        <span>{paid?(net>0?'+':'')+net+' fichas · +'+(gain?.xp??0)+' XP'+(gain?.gold?' · +'+gain.gold+' oro':'')+(round.trickUsed?' · '+warning[round.trick??'none'].split(' · ')[0]:gain?.goals?' · Misión ✓':''):'Apuesta · '+round.hands.reduce((a,h)=>a+h.bet,0)}</span>
       </div>
       <div className={'bjHands count'+round.hands.length}>{round.hands.map((h,i)=><Row key={h.id} cards={h.cards} h={h} title={split?'Mano '+(i+1):'Tú'} active={!!split&&playing&&i===round.activeHandIndex}/>)}</div>
     </article>}
     {arcane&&<div className="arcBar">
       <button onClick={()=>setBook(true)}>Grimorio<small>◆ {mana}/100</small><meter max={100} value={mana}/></button>
       {profile.loadout.map((id,i)=><button key={id} onClick={()=>{setSlot(i);if(playing)setSelected(id);else setBook(true)}}
-        disabled={busy&&(!playing||!!round?.spell)} aria-label={spells[id][1]+' '+spells[id][0]}>
-        <RoyalSpellArt id={id}/><span>{spells[id][1]}<small>◆ {spells[id][0]}</small></span></button>)}
+        disabled={busy&&(!playing||!!round?.spell||round?.sealed===id)} aria-label={spells[id][1]+' '+spells[id][0]}>
+        <RoyalSpellArt id={id}/><span>{busy&&round?.sealed===id?'Sellado':spells[id][1]}<small>◆ {spells[id][0]}</small></span></button>)}
       {round?.spell&&busy&&<output key={round.id} className={'magic '+round.spell}>{msg}</output>}
     </div>}
     {(book||selected)&&<dialog className="arcBook" onCancel={e=>{if(choosing)e.preventDefault()}} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>{setBook(false);setSelected(undefined)}}>
@@ -304,7 +337,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
       <button className="stand" disabled={!canHit(round)} onClick={()=>perform(stand)}>Plantarse</button>
       <button disabled={!canDouble(round)} onClick={()=>perform(doubleDown)}>Doblar</button>
       <button disabled={!canSplit(round)} onClick={()=>perform(splitPair)}>Dividir</button></>:
-      duelComplete?<><b>{duel.player===duel.guardian?'Duelo empatado':duel.player>duel.guardian?'Duelo ganado':'Duelo perdido'}</b><button className="primary" onClick={newDuel}>Otro duelo</button></>:
+      duelComplete?<><b>{duel.player===duel.guardian?'Duelo empatado':duel.player>duel.guardian?'Duelo ganado':'Duelo perdido'}</b><button className="primary" onClick={()=>boss?setMapOpen(true):newDuel()}>{boss?'Ver ruta':'Otro duelo'}</button></>:
       low?<button className="primary" onClick={()=>{setChips(500);setBet(50);setRound(null)}}>Recargar 500 fichas gratis</button>:
       <>{[10,20,50,100].map(v=><button key={v} disabled={v>currentBankroll} className="chip" aria-pressed={bet===v} onClick={()=>setBet(v)}>{v}</button>)}
       <button className="primary" disabled={bet>currentBankroll} onClick={start}>{bet>currentBankroll?'Baja la apuesta':'Repartir · '+bet}</button></>}</footer>
@@ -313,7 +346,7 @@ export function BlackjackScreen({profile,equipped,onEquip,onExit,onFinish}:{
       <p>+25 oro automático por objetivo. Blackjack natural +15. Oro de hoy {daily?.gold??0}/450.</p>
       <p>Premios de duelo {Math.min(3,daily?.series??0)}/3 · Victoria +100 oro y 140 XP. Derrota o empate +60 XP.</p>
       <h2>Reglas de la mesa</h2>
-      <p>Supera a Morgath sin pasar de 21. El as vale 1 u 11. Las figuras valen 10. Morgath se planta con 17, incluso con un as que vale 11.</p>
+      <p>Supera al crupier sin pasar de 21. El as vale 1 u 11. Las figuras valen 10. El crupier se planta con 17, incluso con un as que vale 11.</p>
       <p>Doblar duplica la apuesta y da una carta. Puedes dividir parejas hasta tener cuatro manos. Los ases divididos solo reciben una carta. Un 21 inicial sin dividir paga 3 a 2.</p>
       <p>Cada reparto cuenta para el perfil y las misiones. El balance de fichas decide el resultado. En duelo gana quien lidere tras cinco repartos o llegue antes a tres victorias.</p>
       <p>Las fichas son virtuales y se reinician al salir. No afectan al oro.</p>

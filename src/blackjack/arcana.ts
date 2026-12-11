@@ -6,13 +6,13 @@ export const spells:Record<PowerUpId,[number,string,string]>={
  shield:[45,'Égida','Descarta la próxima carta si te pasas al pedir o doblar.'],
  magnet:[55,'Imán','Elige una de las dos próximas cartas y descarta la otra.'],
  wild:[80,'Sello','Convierte una carta del 2 al 10 en as. Un 21 mágico paga como victoria normal.'],
- freeze:[60,'Ventisca','Morgath se planta desde 16.'],
- ink:[50,'Brea','Sustituye la carta visible de Morgath por la siguiente del mazo.'],
+ freeze:[60,'Ventisca','El crupier se planta desde 16.'],
+ ink:[50,'Brea','Sustituye la carta visible del crupier por la siguiente del mazo.'],
  double:[35,'Furia','Duplica la XP de este reparto si ganas.'],
  overdrive:[50,'Asedio','Reemplaza tu última carta por la siguiente.']
 };
 export function cast(r:Round,id:PowerUpId,mana:number,equipped:PowerUpId[],pick=0):Round{
- if(!canHit(r)||r.spell||!equipped.includes(id)||mana<spells[id][0]||r.shoe.length<2)return r;
+ if(!canHit(r)||r.sealed===id||r.spell||!equipped.includes(id)||mana<spells[id][0]||r.shoe.length<2)return r;
  const h=r.hands[r.activeHandIndex];
  const next={...r,spell:id};
  if(id==='magnet'){

@@ -37,6 +37,9 @@ export interface BlackjackRound {
   bankroll: number;
   spell?: import('../types/game').PowerUpId;
   shieldUsed?: boolean;
+  trick?:import('./conquest').Trick;
+  trickUsed?:boolean;
+  sealed?:import('../types/game').PowerUpId;
   initialBet: number;
 }
 
@@ -249,22 +252,38 @@ export function playDealer(round: BlackjackRound): BlackjackRound {
   if (round.stage !== 'dealer') return round;
   let dealerCards = [...round.dealerCards];
   let shoe = [...round.shoe];
+  let trickUsed=false;
+  const score=(cards:Card[])=>{const n=handValue(cards).total;return n>21?-1:n};
+  if(round.trick==='swap'&&shoe.length&&!isDealerBlackjack(dealerCards)){
+    const candidate=[shoe[0],dealerCards[1]];
+    if(score(candidate)>score(dealerCards)){
+      dealerCards=candidate;shoe.shift();trickUsed=true;
+    }
+  }
   if (!isDealerBlackjack(dealerCards)) {
     while (true) {
       const { total } = handValue(dealerCards);
       if (total >= (round.spell==='freeze'?16:17)) break;
+      if(!trickUsed&&shoe.length>1){
+        if(round.trick==='guard'&&score([...dealerCards,shoe[0]])<0){
+          shoe.shift();trickUsed=true;
+        }else if(round.trick==='aim'){
+          const choice=Number(score([...dealerCards,shoe[1]])>score([...dealerCards,shoe[0]]));
+          shoe=[shoe[choice],...shoe.slice(2)];trickUsed=true;
+        }
+      }
       const [card, rest] = draw(shoe);
       dealerCards.push(card);
       shoe = rest;
     }
   }
-  return { ...round, dealerCards, shoe, stage: 'paid' };
+  return { ...round, dealerCards, shoe, trickUsed, stage: 'paid' };
 }
 
 export function settleRound(round: BlackjackRound): BlackjackRound {
   if (round.stage !== 'paid' || round.hands.some((hand) => hand.outcome !== undefined)) return round;
   const dealerValue = handValue(round.dealerCards).total;
-  const dealerNatural = isDealerBlackjack(round.dealerCards);
+  const dealerNatural = !(round.trick==='swap'&&round.trickUsed) && isDealerBlackjack(round.dealerCards);
   let bankroll = round.bankroll;
   const hands = round.hands.map((hand) => {
     const playerValue = handValue(hand.cards).total;

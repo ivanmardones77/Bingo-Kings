@@ -139,6 +139,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
 import { handValue as bjValue } from './blackjack/blackjackEngine';
+import {court,conquest} from './blackjack/conquest';
 import { rewards, spells } from './blackjack/arcana';
 import { BlackjackScreen } from './components/BlackjackScreen';
 import type { DisciplineId } from './kingdom/kingdomCore';
@@ -2608,17 +2609,19 @@ export default function App() {
   const nextCampaignBoss = nextAdventureNode(profile);
 
   if (gameMode === 'blackjack') {
-    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={() => setGameMode('bingo')} onFinish={(round, net, mode,end,bonus) => {
+    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={() => setGameMode('bingo')} onFinish={(round, net, mode,end,bonus,stage) => {
       if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
       const won = net > 0, draw = net === 0;
       const old = profile.blackjack;
-      const gain=rewards(profile,round,net,end,getTodayDateString(),bonus);
+      const prize=conquest(profile,stage,end);
+      const base=rewards(profile,round,net,end,getTodayDateString(),bonus);
+      const gain={...base,gold:base.gold+prize.gold,prize:prize.gold?(prize.tokens?'2 sellos':court[stage].prize+' +1'):''};
       const streak = won ? profile.winStreak + 1 : 0;
       const stats = profile.stats || DEFAULT_PLAYER_STATS;
       const totals = round.hands.map(h => bjValue(h.cards).total);
       const entry: MatchHistoryEntry = {
-        id:round.id, playedAt:Date.now(), opponentName:'Morgath',
-        arenaName:mode === 'duel' ? 'Blackjack · Duelo' : 'Blackjack Kings',
+        id:round.id, playedAt:Date.now(), opponentName:court[stage]?.name??'Morgath',
+        arenaName:stage>=0?'Conquista · '+court[stage].land:mode === 'duel' ? 'Blackjack · Duelo' : 'Blackjack Kings',
         blackjackHands:totals.join(' / '), playerScore:totals[0], rivalScore:bjValue(round.dealerCards).total,
         won, draw, bingosCount:0, perfects:0, wasPvp:false
       };
@@ -2626,7 +2629,8 @@ export default function App() {
         ...profile, gamesPlayed:profile.gamesPlayed+1, wins:profile.wins+Number(won), winStreak:streak,
         xp:profile.xp+gain.xp,coins:profile.coins+gain.gold,
         stats:{...stats,totalCoinsEarned:stats.totalCoinsEarned+gain.gold,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
-        blackjack:{daily:gain.daily,casts:(old?.casts??0)+Number(!!round.spell),duelsWon:(old?.duelsWon??0)+Number(end==='won'),games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
+        relicLevels:prize.levels,freePowerTokens:profile.freePowerTokens+prize.tokens,
+        blackjack:{cleared:prize.cleared,daily:gain.daily,casts:(old?.casts??0)+Number(!!round.spell),duelsWon:(old?.duelsWon??0)+Number(end==='won'),games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
           naturals:(old?.naturals??0)+Number(round.hands[0].status==='blackjack'),lastId:round.id},
         matchHistory:[entry,...(profile.matchHistory||[])].slice(0,12),
         dailyQuests:advanceDailyQuests(profile.dailyQuests,{matches_played:1,matches_won:Number(won),spells_cast:Number(!!round.spell)},getTodayDateString())
@@ -2828,7 +2832,7 @@ export default function App() {
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
               <button type="button" className="bjPortal" onClick={()=>setGameMode('blackjack')}>
-                <strong>Blackjack Kings</strong><span>Clásico · Duelo arcano →</span>
+                <strong>Blackjack Kings</strong><span>Clásico · Duelo · Conquista {profile.blackjack?.cleared??0}/5 →</span>
               </button>
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">

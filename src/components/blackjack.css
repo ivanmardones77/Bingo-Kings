@@ -97,3 +97,17 @@
 .bjBurst.ink,.bjBurst.overdrive{box-shadow:0 0 34px 10px #ff5b50}
 @keyframes rkInvoke{0%{opacity:0;transform:translate(-50%,100%) scale(.2) rotate(-35deg)}40%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90%) scale(.8)}}
 @media(prefers-reduced-motion:reduce){.bjBurst{display:none}}
+.bjRoom.arcane.conquest{grid-template-rows:auto auto auto minmax(0,1fr) auto auto}
+.bjRoom .courtMap{max-width:min(94vw,620px);padding:14px}
+.courtMap h2{font-size:22px}
+.courtMap button{display:flex;width:100%;align-items:center;text-align:left;gap:12px;margin:6px 0}
+.courtMap button:disabled{opacity:.68}
+.courtMap img{width:clamp(54px,11vw,86px);aspect-ratio:1;object-fit:cover;border-radius:8px}
+.courtMap small,.courtMap em,.courtBanner small{display:block;font:normal 13px/1.3 system-ui}
+.courtMap em,.courtBanner strong{color:#ffd58b}
+.courtBanner{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(90deg,transparent,#482418,transparent)}
+.courtBanner img{height:clamp(36px,6vh,60px);aspect-ratio:1;object-fit:cover;border:1px solid #deb778;border-radius:50%}
+.bjRoom.conquest .bjTotal small{letter-spacing:0}
+@media(max-width:520px){.bjRoom .courtNav button{padding:3px 6px;font-size:12px}.courtNav{gap:3px}.courtBanner small{font-size:12px}.bjRoom.conquest .bjSignal span{font-size:11px}}
+@media(max-height:650px){.bjRoom.conquest{gap:2px}.bjRoom.conquest .bjWelcome{padding:2%}.conquest .bjWelcome div{line-height:1.2}.conquest .bjWelcome h1{font-size:24px}.conquest .bjTotal{padding:2px}.conquest .bjTotal b{display:none}}
+@media(max-height:500px){.bjRoom.arcane.conquest{grid-template-rows:auto auto minmax(0,1fr) auto auto}.courtBanner{grid-column:1/-1}.courtBanner div{display:flex;gap:10px}.courtBanner img{height:25px}.bjRoom .courtNav button{padding:2px 4px;font-size:12px}.bjRoom.conquest .bjWelcome p:last-child{display:none}.bjRoom.conquest .bjWelcome div{max-width:90%}.bjRoom.conquest .bjWelcome h1{font-size:18px}}

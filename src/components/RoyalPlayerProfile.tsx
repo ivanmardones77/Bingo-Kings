@@ -89,6 +89,7 @@ export class RoyalPlayerProfile extends React.Component<Props,State> {
         <Stat label="Partidas" value={fmt(profile.blackjack?.games??0)}/>
         <Stat label="Victorias" value={fmt(profile.blackjack?.wins??0)}/>
         <Stat label="Empates" value={fmt(profile.blackjack?.draws??0)}/>
+        <Stat label="Conquista de Blackjack" value={String(profile.blackjack?.cleared??0)+'/5'}/>
         <Stat label="Duelos ganados" value={fmt(profile.blackjack?.duelsWon??0)}/>
         <Stat label="Hechizos lanzados" value={fmt(profile.blackjack?.casts??0)}/>
         <Stat label="Blackjacks" value={fmt(profile.blackjack?.naturals??0)}/>
