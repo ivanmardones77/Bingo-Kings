@@ -14,7 +14,7 @@ export interface DisciplineDefinition {
 export const KINGDOM_DISCIPLINES: readonly DisciplineDefinition[] = [
   { id: 'bingo', title: 'BINGO KINGS', subtitle: 'Duelos, hechizos y velocidad mental', availability: 'available' },
   { id: 'blackjack', title: 'BLACKJACK KINGS', subtitle: 'Estrategia, valor y duelo contra el crupier', availability: 'available' },
-  { id: 'poker', title: 'POKER KINGS', subtitle: 'Texas Hold’em y estrategia', availability: 'coming-soon', plannedVersion: 27 },
+  { id: 'poker', title: 'POKER KINGS', subtitle: 'Texas Hold’em y estrategia', availability: 'available' },
 ] as const;
 
 export interface KingdomSaveV1 {

@@ -122,3 +122,5 @@
  & .royal-grid-bed .royal-tile{font-size:19px!important}
  }
 }
+.kingChoices{grid-template-columns:repeat(3,minmax(0,1fr))}.kingEntry{min-height:clamp(300px,44cqw,475px)}.kingText strong{font-size:clamp(22px,3.8cqw,38px)}.pokerEntry{order:3}.pokerEntry .kingArt{background-image:url('./assets/bj26/hero.jpg');background-position:30% top}.pokerEntry .kingArt:after{content:'♠ ♥ ♦ ♣';position:absolute;top:15%;left:0;right:0;text-align:center;font-size:38px;color:#ffe6b1;text-shadow:0 2px 6px #000}.pokerEntry:before{background:linear-gradient(transparent,#112b2580 40%,#102921 80%)}
+@media(max-width:600px){.kingChoices{grid-template-columns:1fr}.kingEntry{min-height:145px}.kingText strong{font-size:26px}.pokerEntry .kingArt:after{top:12%;font-size:24px}}

@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {best,five,compare,deck,deal,act,Card} from './engine';
+const hand=(r:number[],s=0):Card[]=>r.map(rank=>({rank,suit:s}));
+test('straight flush, wheel and full house use correct ranking',()=>{assert.equal(five(hand([14,13,12,11,10]))[0],8);assert.deepEqual(five(hand([14,2,3,4,5])),[8,5]);assert.equal(five([{rank:9,suit:0},{rank:9,suit:1},{rank:9,suit:2},{rank:3,suit:0},{rank:3,suit:1}])[0],6)});
+test('best five chooses higher full house and tie breakers',()=>{const c=[...hand([14,13,12,10]),...hand([14,13,12],1)];assert.equal(best(c).score[0],2);assert.deepEqual(best(c).score,[2,14,13,12]);assert.equal(compare([1,14,13,8,2],[1,14,12,11,10]),1)});
+test('deck unique and fold conserves chips',()=>{assert.equal(new Set(deck().map(c=>c.rank+':'+c.suit)).size,52);const h=act(deal(),'fold');assert.equal(h.stack+h.enemy,2000);assert.equal(h.net,-10)});
+test('streets, calls and all in conserve chips',()=>{for(let k=0;k<200;k++){let h=deal(k%2?25:1000,1000);let n=0;while(h.status==='play'&&n++<8)h=act(h,h.bet?'call':k%3?'bet':'check');assert.notEqual(h.status,'play');assert.equal(h.stack+h.enemy,k%2?1025:2000);assert.ok(h.stack>=0&&h.enemy>=0);if(!h.message.includes('se retira'))assert.equal(h.board.length,5)}});

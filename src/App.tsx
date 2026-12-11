@@ -141,6 +141,7 @@ import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
 import { handValue as bjValue } from './blackjack/blackjackEngine';
 import {court,conquest} from './blackjack/conquest';
 import { rewards, spells } from './blackjack/arcana';
+import {PokerScreen} from './components/PokerScreen';
 import { BlackjackScreen } from './components/BlackjackScreen';
 import type { DisciplineId } from './kingdom/kingdomCore';
 
@@ -193,7 +194,7 @@ export default function App() {
   );
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
 
-  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack'>('bingo');
+  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack' | 'poker'>('bingo');
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -210,9 +211,8 @@ export default function App() {
     soundEngine.startAmbientMusic();
     setLobbySection(discipline==='bingo'?'arena':'games');
     window.scrollTo(0,0);
-    if (discipline === 'poker') return;
     setGameMode(discipline);
-    if (discipline === 'blackjack') return;
+    if (discipline !== 'bingo') return;
     try {
       if (localStorage.getItem(TUTORIAL_DONE_KEY) !== '1') {
         setShowTutorialModal(true);
@@ -2613,6 +2613,16 @@ export default function App() {
   const kingdomProgress = adventureSummary(profile);
   const nextCampaignBoss = nextAdventureNode(profile);
 
+  if(gameMode==='poker') return <PokerScreen onExit={home} onFinish={hand=>{
+    updateProfile(p=>{
+      if(p.matchHistory?.some(m=>m.id===hand.id))return p;
+      const won=hand.status==='win',draw=hand.status==='draw',streak=won?p.winStreak+1:0;
+      return {...p,gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
+        stats:{...(p.stats||DEFAULT_PLAYER_STATS),bestWinStreak:Math.max(p.stats?.bestWinStreak||0,streak)},
+        matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Consejero Real',arenaName:'Poker Kings',playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
+        dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())};
+    });
+  }}/>;
   if (gameMode === 'blackjack') {
     return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={home} onFinish={(round, net, mode,end,bonus,stage) => {
       if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
@@ -2835,6 +2845,9 @@ export default function App() {
               {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
                 <h1 id="chooseGame">Elige tu juego</h1>
                 <div className="kingChoices">
+                  <button type="button" className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
+                    <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>Texas Hold’em · Duelo IA</small><span className="kingGo">Jugar al póker →</span></span>
+                  </button>
                   <button type="button" className="kingEntry bingoEntry" onClick={()=>enterGame('bingo')}>
                     <span className="kingArt"/><span className="kingText">
                       <strong>Bingo Kings</strong>

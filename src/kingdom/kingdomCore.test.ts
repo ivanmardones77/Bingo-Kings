@@ -4,7 +4,7 @@ import { KINGDOM_DISCIPLINES, migrateLegacyProfileToKingdomSave } from './kingdo
 
 test('the kingdom menu exposes only disciplines with a playable game', () => {
   assert.deepEqual(KINGDOM_DISCIPLINES.map(({ id, availability }) => [id, availability]), [
-    ['bingo', 'available'], ['blackjack', 'available'], ['poker', 'coming-soon'],
+    ['bingo', 'available'], ['blackjack', 'available'], ['poker', 'available'],
   ]);
 });
 
