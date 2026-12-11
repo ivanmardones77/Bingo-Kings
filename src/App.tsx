@@ -135,7 +135,7 @@ import { RoyalProgressionMini } from './components/RoyalProgression';
 import { claimSavedProgression } from './utils/progressionModel';
 import { PlayerIdentityArt } from './components/RoyalPlayerCosmetics';
 import { equipCosmetic } from './utils/cosmeticsModel';
-import { SplashScreen } from './components/SplashScreen';
+import './kingdom-hub.css';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
 import { handValue as bjValue } from './blackjack/blackjackEngine';
@@ -192,7 +192,7 @@ export default function App() {
     soundEngine.isMusicEnabled()
   );
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
-  const [showSplash, setShowSplash] = useState<boolean>(true);
+
   const [gameMode, setGameMode] = useState<'bingo' | 'blackjack'>('bingo');
 
   // Modals
@@ -206,8 +206,10 @@ export default function App() {
   const [showCalledBoardModal, setShowCalledBoardModal] = useState(false);
   const [showClansModal, setShowClansModal] = useState(false);
 
-  const handleEnterFromSplash = useCallback((discipline: DisciplineId) => {
-    setShowSplash(false);
+  const enterGame = (discipline: DisciplineId) => {
+    soundEngine.startAmbientMusic();
+    setLobbySection(discipline==='bingo'?'arena':'games');
+    window.scrollTo(0,0);
     if (discipline === 'poker') return;
     setGameMode(discipline);
     if (discipline === 'blackjack') return;
@@ -218,7 +220,7 @@ export default function App() {
     } catch {
       setShowTutorialModal(true);
     }
-  }, []);
+  };
 
   const handleCloseTutorial = useCallback(() => {
     try {
@@ -251,7 +253,8 @@ export default function App() {
     setWorldOptions(next);
     writeWorldOptions(next);
   }, []);
-  const [lobbySection, setLobbySection] = useState<'arena' | 'grimoire' | 'relics'>('arena');
+  const [lobbySection, setLobbySection] = useState<'games' | 'arena' | 'grimoire' | 'relics'>('games');
+  const home=()=>{setGameMode('bingo');setLobbySection('games');window.scrollTo(0,0)};
   const [joinCodeInput, setJoinCodeInput] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
     const params = new URLSearchParams(window.location.search);
@@ -263,6 +266,7 @@ export default function App() {
   const [copiedCode, setCopiedCode] = useState(false);
 
   // Game State Machine
+  const [battleInfo,setBattleInfo]=useState(false);
   const [phase, setPhase] = useState<GamePhase>('LOBBY');
   const [isPvpMatch, setIsPvpMatch] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -1564,6 +1568,7 @@ export default function App() {
         isHumanPvp: false,
       });
 
+      setBattleInfo(false);
       setPhase('MATCHMAKING');
     },
     [
@@ -2609,7 +2614,7 @@ export default function App() {
   const nextCampaignBoss = nextAdventureNode(profile);
 
   if (gameMode === 'blackjack') {
-    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={() => setGameMode('bingo')} onFinish={(round, net, mode,end,bonus,stage) => {
+    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={home} onFinish={(round, net, mode,end,bonus,stage) => {
       if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
       const won = net > 0, draw = net === 0;
       const old = profile.blackjack;
@@ -2646,14 +2651,6 @@ export default function App() {
 
   return (
     <div onErrorCapture={(event) => { const target = event.target; if (target instanceof HTMLImageElement && (target.alt === '' || target.getAttribute('aria-hidden') === 'true' || target.closest('[aria-hidden="true"]'))) target.dataset.royalImageFailed = 'true'; }} onLoadCapture={(event) => { if (event.target instanceof HTMLImageElement) delete event.target.dataset.royalImageFailed; }} data-royal-stage={phase} data-royal-lobby-active={phase === 'LOBBY' ? 'true' : undefined} className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
-      {showSplash && (
-        <SplashScreen
-          onEnter={handleEnterFromSplash}
-          muted={muted}
-          onToggleMute={() => setMuted(soundEngine.toggleMute())}
-        />
-      )}
-
       {/* Medieval Torchlit Colosseum Backdrop + Warm Obsidian Scrim */}
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
@@ -2685,7 +2682,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
+              if(phase==='LOBBY')home();
               if (phase === 'ROUND_OVER' || phase === 'PVP_WAITING') {
+                home();
                 closeSocket();
                 setPhase('LOBBY');
               }
@@ -2693,14 +2692,14 @@ export default function App() {
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left group"
           >
             <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 border-b-[3px] border-amber-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_4px_12px_rgba(217,119,6,0.45)] flex items-center justify-center font-display font-black text-stone-950 text-xs sm:text-sm transition-transform group-hover:scale-105">
-              75
+              {phase==='LOBBY'?<Crown size={21}/>:75}
             </span>
             <span className="font-display text-base sm:text-xl font-black tracking-wide text-[#FAF3E0] drop-shadow">
-              BINGO <span className="text-amber-300">KINGS</span>
+              {phase==='LOBBY'?<>ROYAL <span className="text-amber-300">KINGDOMS</span></>:<>BINGO <span className="text-amber-300">KINGS</span></>}
             </span>
           </button>
 
-          <nav aria-label="Navegacion del reino" className="flex items-center gap-1 sm:gap-2.5 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
+          <nav data-hub-nav={phase==='LOBBY' && lobbySection!=='arena' || undefined} aria-label="Navegacion del reino" className="flex items-center gap-1 sm:gap-2.5 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
             <button
               type="button"
               onClick={() => setShowLeaderboard(true)}
@@ -2760,6 +2759,7 @@ export default function App() {
               </span>
             </button>
 
+            {(phase!=='LOBBY'||lobbySection==='arena')&&<>
             <button
               type="button"
               onClick={() => setShowTutorialModal(true)}
@@ -2778,6 +2778,7 @@ export default function App() {
               <HelpCircle className="w-4 h-4 text-amber-300" />
               <span>Códice</span>
             </button>
+            </>}
           </nav>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -2823,17 +2824,33 @@ export default function App() {
       >
         {/* ================= LOBBY ================= */}
         {phase === 'LOBBY' && (
-          <div data-royal-lobby data-rk-kingdom className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div data-royal-lobby data-rk-kingdom data-hub={lobbySection} className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left / Main Arena + Modes + Grimoire Draft */}
             <section data-lobby-section={lobbySection} className="royal-main-column lg:col-span-7 flex flex-col gap-5">
               <div className="royal-lobby-tabs" role="group" aria-label="Preparación de partida">
-                <button type="button" aria-pressed={lobbySection === 'arena'} aria-controls="royal-lobby-arena" onClick={() => setLobbySection('arena')}><Swords className="w-4 h-4" aria-hidden="true" /><span>Jugar</span></button>
+                <button type="button" aria-pressed={lobbySection==='games'} onClick={home}><Crown size={18}/><span>{lobbySection==='games'?'Juegos':'‹ Juegos'}</span></button>
                 <button type="button" aria-pressed={lobbySection === 'grimoire'} aria-controls="royal-lobby-grimoire" onClick={() => setLobbySection('grimoire')}><BookOpen className="w-4 h-4" aria-hidden="true" /><span>Grimorio</span><small>{profile.loadout.length}/3</small></button>
                 <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
-              <button type="button" className="bjPortal" onClick={()=>setGameMode('blackjack')}>
-                <strong>Blackjack Kings</strong><span>Clásico · Duelo · Conquista {profile.blackjack?.cleared??0}/5 →</span>
-              </button>
+              {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
+                <h1 id="chooseGame">Elige tu juego</h1>
+                <div className="kingChoices">
+                  <button type="button" className="kingEntry bingoEntry" onClick={()=>enterGame('bingo')}>
+                    <span className="kingArt"/><span className="kingText">
+                      <strong>Bingo Kings</strong>
+                      <small>Torneo · Aventura · PvP</small>
+                      <span className="kingGo">Jugar al bingo <span aria-hidden="true">→</span></span>
+                    </span>
+                  </button>
+                  <button type="button" className="kingEntry blackjackEntry" onClick={()=>enterGame('blackjack')}>
+                    <span className="kingArt"/><span className="kingText">
+                      <strong>Blackjack Kings</strong>
+                      <small>Clásico · Duelo · Conquista</small>
+                      <span className="kingGo">Jugar al blackjack <span aria-hidden="true">→</span></span>
+                    </span>
+                  </button>
+                </div>
+              </section>}
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
                   <div className="royal-lobby-intro rk-hall-hero flex items-start justify-between gap-4">
@@ -2842,7 +2859,7 @@ export default function App() {
                         Bingo de 75 bolas · Elige tu arena
                       </div>
                       <h1 className="font-display text-2xl sm:text-4xl font-black text-[#FAF3E0] leading-tight [text-wrap:balance] drop-shadow">
-                        Salón del Reino
+                        Bingo Kings
                       </h1>
                     </div>
                     <div className="royal-hero-crest hidden sm:block p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.38)] shrink-0">
@@ -3164,6 +3181,7 @@ export default function App() {
                   </div>
                 </button>
 
+                {lobbySection==='arena'?
                 <button
                   type="button"
                   data-rk-portal="map"
@@ -3172,7 +3190,7 @@ export default function App() {
                 >
                   <div className="min-w-0">
                     <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Mapa del reino
+                      Aventura de Bingo
                     </div>
                     <div className="text-[11px] text-rose-200/90 mt-0.5 truncate">
                       {kingdomProgress.total === kingdomProgress.max ? 'Reino conquistado' : nextCampaignBoss.area}
@@ -3183,6 +3201,9 @@ export default function App() {
                   </div>
                 </button>
 
+                :<button type="button" data-rk-portal="map" onClick={()=>{refreshClanWar();setShowClansModal(true)}}>
+                  <div><div>Clanes</div><div>Guerra semanal</div></div><div><Shield size={16}/></div>
+                </button>}
                 <button
                   type="button"
                   data-rk-portal="treasure"
@@ -3239,6 +3260,7 @@ export default function App() {
                 </div>
               </section>
 
+              {lobbySection==='arena'&&<>
               {/* Private PvP Citadel Room Box */}
               <div data-rk-private className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-3">
@@ -3339,6 +3361,7 @@ export default function App() {
                 );
               })()}
 
+              </>}
             </aside>
           </div>
         )}
@@ -3467,8 +3490,9 @@ export default function App() {
 
         {/* ================= PLAYING ARENA ================= */}
         {phase === 'PLAYING' && rival && (
-          <div data-royal-view="battle" data-rl-encounter={legend?.plan.id} className="flex-1 flex flex-col gap-1.5 sm:gap-2">
+          <div data-royal-view="battle" data-more={battleInfo} data-rl-encounter={legend?.plan.id} className="flex-1 flex flex-col gap-1.5 sm:gap-2">
             {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
+            <button type="button" className="rkMore" aria-expanded={battleInfo} onClick={()=>setBattleInfo(v=>!v)}>{battleInfo?'Cerrar':'Info +'}</button>
             <div className="royal-stage-panel royal-hud rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
               <div className="rounded-[14px] sm:rounded-[18px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
                 <div className="royal-hud-stats flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0">
@@ -3999,6 +4023,7 @@ export default function App() {
 
               {/* RIGHT: Rival War Banner & Claimed Bingos */}
               <div className="royal-enemy-stack lg:col-span-3 order-3 flex flex-col gap-3.5">
+                {battleInfo && <div className="lg:hidden"><RoyalBingoPatterns /></div>}
                 <div data-rival-panel className="relative">
                   <RivalPanel
                     rival={rival}
@@ -4208,13 +4233,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      if(!activeBoss)home();
                       setShowCampaignModal(Boolean(activeBoss));
                       setActiveBoss(null);
                       setPhase('LOBBY');
                     }}
                     className="py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#29202D] to-[#151018] hover:from-[#36293B] hover:to-[#1E1622] border border-amber-400/20 border-b-[5px] border-b-[#070509] text-[#FAF3E0] font-display font-bold text-sm sm:text-base transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                   >
-                    {activeBoss ? 'Volver al mapa' : 'Volver al Bastión'}
+                    {activeBoss ? 'Volver al mapa' : 'Volver a juegos'}
                   </button>
                 </div>
               </div>
