@@ -95,12 +95,16 @@ import { ParticleCanvas } from './components/ParticleCanvas';
 import { VictoryCelebrationCanvas } from './components/VictoryCelebrationCanvas';
 import { BingoCard } from './components/BingoCard';
 import { RoyalEmblem } from './components/RoyalEmblem';
-import royalHall from './assets/royal-lobby/hall.webp';
+import royalHall from './assets/royal-painted/hall.webp';
+import paintedClassic from './assets/royal-painted/classic.webp';
+import paintedMirror from './assets/royal-painted/mirror.webp';
+import paintedTurbo from './assets/royal-painted/turbo.webp';
 import royalCrest from './assets/royal-lobby/crest.svg';
 import './royal-lobby.css';
 import './royal-ui02.css';
 import './royal-combat03.css';
 import './royal-champions05.css';
+import './royal-painted09.css';
 import { RoyalChampionArt } from './components/RoyalChampionArt';
 import { RoyalBattleStandard, RoyalSpellArt, RoyalBingoPatterns } from './components/RoyalCombatArt';
 import { RoyalClanEmblem } from './components/RoyalClanEmblem';
@@ -2511,7 +2515,7 @@ export default function App() {
       {/* Medieval Torchlit Colosseum Backdrop + Warm Obsidian Scrim */}
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
-          src={phase === 'LOBBY' ? royalHall : GAME_ASSETS.arenaBackdrop}
+          src={phase === 'LOBBY' ? royalHall : (phase === 'PLAYING' || phase === 'MATCHMAKING' || phase === 'ROUND_OVER') ? ({ classic: paintedClassic, mirror: paintedMirror, turbo: paintedTurbo }[arenaMode]) : GAME_ASSETS.arenaBackdrop}
           alt=""
           referrerPolicy="no-referrer"
           className="royal-hall-image w-full h-full object-cover object-center opacity-55"

@@ -1,0 +1,56 @@
+/* Royal Painted 09: art and palette only. No board dimensions, flex/grid sizing or controls changed. */
+[data-royal-stage] {
+  --paint-paper:url('./assets/royal-painted/pigment.webp');
+  --paint-ink:#28221c;
+  --paint-rim:linear-gradient(124deg,#d9bc79,#82623b 29%,#b7985e 60%,#735339 83%,#d1ac69);
+  --paint-night:linear-gradient(122deg,#303848ec,#151d2bef 70%,#1d222ce8),var(--paint-paper);
+  --paint-wood:linear-gradient(135deg,#3b3330ed,#241f20f2 65%,#30262aef),var(--paint-paper);
+}
+[data-royal-stage='PLAYING'] .royal-hall-image,[data-royal-stage='MATCHMAKING'] .royal-hall-image,[data-royal-stage='ROUND_OVER'] .royal-hall-image {opacity:1;object-position:center;filter:saturate(.91);}
+[data-royal-stage='PLAYING'] .royal-hall-scrim {background:linear-gradient(90deg,#131a27a8,#131c2b58 30%,#10172386 50%,#131c2b58 70%,#131a27a8),linear-gradient(0deg,#10151fc9,transparent 58%,#14192588);}
+[data-royal-lobby-active='true'] .royal-hall-scrim {background:linear-gradient(90deg,#171c28a8,#191c265c 50%,#171c28a8),linear-gradient(0deg,#13151c96,transparent 60%);}
+[data-royal-stage='MATCHMAKING'] .royal-hall-scrim,[data-royal-stage='ROUND_OVER'] .royal-hall-scrim {background:linear-gradient(0deg,#151b28c9,#11172170);}
+[data-royal-lobby] [data-royal-arena='classic'] .royal-arena-art {background-image:url('./assets/royal-painted/classic.webp');}
+[data-royal-lobby] [data-royal-arena='mirror'] .royal-arena-art {background-image:url('./assets/royal-painted/mirror.webp');}
+[data-royal-lobby] [data-royal-arena='turbo'] .royal-arena-art {background-image:url('./assets/royal-painted/turbo.webp');}
+[data-royal-lobby] .royal-panel>div,[data-royal-stage] [role='dialog'][aria-modal='true']>div>div:first-child {background:var(--paint-night);border-color:#b1915d;}
+[data-royal-lobby] .royal-panel,[data-royal-view='battle'] .royal-stage-panel {background:var(--paint-rim);}
+[data-royal-view='battle'] .royal-stage-panel>div:first-child,[data-royal-view='battle'] .royal-standard,[data-royal-view='battle'] .royal-pattern-panel,[data-royal-view='battle'] .royal-rival>div:first-child {background:var(--paint-night);border-color:#b49564;color:#f5e7cc;}
+[data-royal-view='battle'] .royal-card {background:var(--paint-rim);box-shadow:0 12px 30px #12131ebd,inset 0 0 0 1px #e2c48c;}
+[data-royal-view='battle'] .royal-card[data-royal-frame-state='normal'] {background:var(--paint-rim);}
+[data-royal-view='battle'] .royal-card-frame {background:linear-gradient(110deg,#6f5739bd,#372f28e8),var(--paint-paper);}
+[data-royal-view='battle'] .royal-card-scrim {background:linear-gradient(0deg,#1d20256b,transparent);}
+[data-royal-view='battle'] :is(.royal-frame-art,.royal-enamel-art) {display:none;}
+[data-royal-view='battle'] .royal-card-status {color:#f9e9c9;}
+[data-royal-view='battle'] .royal-grid-bed {background:linear-gradient(100deg,#262a35f0,#181e29),var(--paint-paper);border-color:#b49a65;}
+[data-royal-view='battle'] .royal-column {background:linear-gradient(135deg,var(--column-a),var(--column-b)),var(--paint-paper);border-color:#d6b579;box-shadow:inset 0 0 0 1px #cfb2767a,0 2px 3px #0007;color:#fff4db;}
+[data-royal-view='battle'] .royal-column:nth-child(1){--column-a:#476482ef;--column-b:#293e5cf7;}
+[data-royal-view='battle'] .royal-column:nth-child(2){--column-a:#9a4f49ed;--column-b:#5c302ff7;}
+[data-royal-view='battle'] .royal-column:nth-child(3){--column-a:#477768ed;--column-b:#294f48f7;}
+[data-royal-view='battle'] .royal-column:nth-child(4){--column-a:#a67c3ced;--column-b:#674722f7;}
+[data-royal-view='battle'] .royal-column:nth-child(5){--column-a:#776485ed;--column-b:#453950f7;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='idle'] {--paper-tint:#ffebc52b;background:linear-gradient(135deg,var(--paper-tint),#78512c24),var(--paint-paper);border-color:#a8844b;box-shadow:inset 0 0 0 1px #fff2ca89,0 2px 2px #111722a8;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='assist'] {background:linear-gradient(135deg,#d9f4f4e8,#8fbdcfe0),var(--paint-paper);border-color:#68a4bd;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='treasure'] {background:linear-gradient(135deg,#ffe4a8d1,#ce9b4c9e),var(--paint-paper);border-color:#d6ae5b;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='near'] {background:linear-gradient(135deg,#fff1bcde,#d8b15aba),var(--paint-paper);border-color:#ffdc84;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='wild'] {background:linear-gradient(135deg,#fff4c5ef,#b99a50af),var(--paint-paper);border-color:#f6cb65;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='skill'] {background:linear-gradient(135deg,#d9f4dbe8,#8cbb9cce),var(--paint-paper);border-color:#80bd98;}
+[data-royal-view='battle'] .royal-tile:is([data-royal-state='idle'],[data-royal-state='assist'],[data-royal-state='near'],[data-royal-state='treasure'],[data-royal-state='wild'],[data-royal-state='skill']) .royal-tile-number {color:var(--paint-ink);text-shadow:0 1px #fff5d77d;filter:none;}
+[data-royal-view='battle'] .royal-tile:is([data-royal-state='idle'],[data-royal-state='assist'],[data-royal-state='near'],[data-royal-state='treasure'],[data-royal-state='wild'],[data-royal-state='skill'])::after {border-color:#72542c55;box-shadow:inset 0 0 0 1px #f7e5b540;}
+[data-royal-view='battle'] .royal-tile:is([data-royal-state='treasure'],[data-royal-state='wild'],[data-royal-state='skill'],[data-royal-state='near'])>svg {color:#795223;filter:none;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='skill']>svg {color:#245e3d;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='free'] {background:#263449;border-color:#e1bd79;}
+[data-royal-view='battle'] .royal-tile[data-royal-state='free']>img:not([data-royal-fx]) {object-fit:contain;transform:none;}
+[data-royal-view='battle'] .royal-daub-gem {box-shadow:inset 0 0 0 2px #2c262d91,0 2px 4px #0008;}
+[data-royal-view='battle'] .royal-daub-gem>div[aria-hidden='true'] {opacity:.18;}
+[data-royal-view='battle'] .royal-daub-gem::after {border-color:#f4d8a79a;box-shadow:inset 0 0 0 1px #22171599;}
+[data-royal-stage] .royal-orb-medallion {background:linear-gradient(135deg,#fff5d57a,#d9b6773d),var(--paint-paper);box-shadow:inset 0 0 0 1px #fff6cf,0 1px 3px #000a;}
+[data-royal-stage] .royal-orb[data-royal-cursed='true'] .royal-orb-medallion {background:linear-gradient(135deg,#ffe3dbf0,#c88884df),var(--paint-paper);}
+[data-royal-view='battle'] [data-royal-power][data-royal-category='ataque']:not(:disabled):not([data-royal-casting='true']) {background:linear-gradient(120deg,#803f39e8,#472b31f5),var(--paint-paper);border-color:#bc8b72;}
+[data-royal-view='battle'] [data-royal-power][data-royal-category='defensa']:not(:disabled):not([data-royal-casting='true']) {background:linear-gradient(120deg,#3c6870ea,#223843f5),var(--paint-paper);border-color:#94b1a6;}
+[data-royal-view='battle'] [data-royal-power][data-royal-category='tablero']:not(:disabled):not([data-royal-casting='true']) {background:linear-gradient(120deg,#625136ea,#322b25f5),var(--paint-paper);border-color:#c4a86d;}
+[data-royal-view='battle'] .royal-rival-board {background:#292c35;border-color:#a88b58;}
+[data-royal-view='battle'] .royal-rival-board [data-rival-rune='idle'] {background:linear-gradient(135deg,#b89d707d,#4f475b93),var(--paint-paper);background-size:100% 100%,100% 100%;background-repeat:no-repeat;border-color:#9c8258;box-shadow:inset 0 0 0 1px #6c533d80;}
+[data-royal-view='battle'] .royal-rival-board [data-rival-rune='idle']::before {border-color:#684a32a0;box-shadow:none;}
+/* Preserve existing state color and live controls. Never shrink or reflow the board. */
+[data-royal-view='battle'] [data-royal-claim]:disabled {background:var(--paint-night);border-color:#ac8c55;color:#d9c8a9;}

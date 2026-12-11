@@ -7,6 +7,12 @@ import aurelia from '../assets/royal-champions/boss_aurelia.webp';
 import valerio from '../assets/royal-champions/boss_emperor.webp';
 import freya from '../assets/royal-champions/freya.webp';
 
+import valeria from '../assets/royal-champions/valeria.webp';
+import mateo from '../assets/royal-champions/mateo.webp';
+import morgath from '../assets/royal-champions/morgath.webp';
+import kaelen from '../assets/royal-champions/kaelen.webp';
+import camila from '../assets/royal-champions/camila.webp';
+
 // Presentation data only. Keep the actual game rules and profiles unchanged.
 const portraits = [
   { id: 'boss_iron', name: 'Sir Cedric de Hierro', avatar: 'bolt', src: cedric },
@@ -15,6 +21,11 @@ const portraits = [
   { id: 'boss_aurelia', name: 'Duquesa Aurelia', avatar: 'gem', src: aurelia },
   { id: 'boss_emperor', name: 'Rey Emperador Valerio', avatar: 'crown', src: valerio },
   { id: 'freya', name: 'Freya Escudo', avatar: 'gem', src: freya },
+  { id: 'valeria', name: 'Lady Valeria', avatar: 'bolt', src: valeria },
+  { id: 'mateo', name: 'Sir Mateo', avatar: 'flame', src: mateo },
+  { id: 'morgath', name: 'Morgath Arcano', avatar: 'star', src: morgath },
+  { id: 'kaelen', name: 'Kaelen Filo', avatar: 'rocket', src: kaelen },
+  { id: 'camila', name: 'Reina Camila', avatar: 'crown', src: camila },
 ] as const;
 
 export function resolveChampionArt(name: string, avatarId: string, isHuman: boolean, bossId?: string) {

@@ -4,7 +4,7 @@ import arenaBackdrop from '../assets/images/medieval_arena_backdrop_179693400780
 import championTrophy from '../assets/images/medieval_hero_crest_1796934008131.jpg';
 import bingoCardFrame from '../assets/images/medieval_card_frame_1796934008270.jpg';
 import bingoTileEnamel from '../assets/images/medieval_tile_slate_1796934008993.jpg';
-import bingoFreeEmblem from '../assets/images/medieval_free_crest_1796934009105.jpg';
+import bingoFreeEmblem from '../assets/royal-painted/seal.svg';
 import relicChalice from '../assets/images/relic_chalice_mana_1796934712934.jpg';
 import relicCrown from '../assets/images/relic_dragon_crown_1796934713225.jpg';
 import relicHourglass from '../assets/images/relic_hourglass_rune_1796934713379.jpg';
