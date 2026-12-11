@@ -236,6 +236,7 @@ export interface PlayerProfile {
   trophies: number;
   coins: number;
   xp: number;
+  progressionClaimedLevel?: number; // Highest XP-level reward already collected; absent in legacy saves.
   bestScore: number;
   wins: number;
   gamesPlayed: number;

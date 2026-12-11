@@ -119,6 +119,9 @@ import type { ProfileTab } from './components/RoyalPlayerProfile';
 import './royal-profile10.css';
 import './royal-collection11.css';
 import './royal-achievements12.css';
+import './royal-progression13.css';
+import { RoyalProgressionMini } from './components/RoyalProgression';
+import { claimSavedProgression } from './utils/progressionModel';
 import { PlayerIdentityArt } from './components/RoyalPlayerCosmetics';
 import { equipCosmetic } from './utils/cosmeticsModel';
 import { SplashScreen } from './components/SplashScreen';
@@ -345,6 +348,25 @@ export default function App() {
     () => dailyQuestsState.quests.filter((q) => !q.claimed && q.progress >= q.target).length,
     [dailyQuestsState]
   );
+
+  // Explicit local reward transaction. Do not write storage inside a replayable React updater.
+  const claimLevelRewards = () => {
+    try {
+      const result = claimSavedProgression(profile, localStorage);
+      if (result.ok === false) {
+        switch (result.reason) {
+          case 'none': return 'No hay premios pendientes.';
+          case 'stale': return 'Tu guardado ha cambiado. Recarga el juego antes de reclamar.';
+          case 'invalid': return 'El registro de progreso no es válido. No se ha concedido ningún premio.';
+          default: return 'No se ha podido guardar el premio. Inténtalo de nuevo.';
+        }
+      }
+      setProfile(result.profile);
+      return `Premios guardados: +${result.gold.toLocaleString('es-ES')} oro${result.tokens ? ` y +${result.tokens} sellos de maná` : ''}.`;
+    } catch {
+      return 'El almacenamiento local no está disponible. No se ha concedido ningún premio.';
+    }
+  };
 
   const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -3118,6 +3140,7 @@ export default function App() {
                 onOpen={() => setProfileTab('overview')}
                 onChronicle={() => setProfileTab('history')}
                 onAchievements={() => setProfileTab('achievements')}
+                onProgression={() => setProfileTab('progression')}
                 hapticsEnabled={hapticsEnabled}
                 onToggleHaptics={() => setHapticsEnabled(haptics.toggle())}
               />
@@ -4118,6 +4141,7 @@ export default function App() {
                       🏆 · +{roundSummary.coinsEarned} oro
                     </span>
                   </div>
+                  <RoyalProgressionMini profile={profile} earnedXp={roundSummary.xpEarned} onOpen={() => setProfileTab('progression')} />
                   {roundSummary.bossClearedName && (
                     <div className="flex justify-between font-bold text-amber-300">
                       <span>Señor Derrotado</span>
@@ -4250,6 +4274,7 @@ export default function App() {
           onIdentity={(name, avatarId) => updateProfile((prev) => ({ ...prev, name, avatarId }))}
           onEquipCosmetic={(kind, id) => updateProfile((prev) => equipCosmetic(prev, kind, id))}
           onDailyQuests={() => { setProfileTab(null); setShowQuestsModal(true); }}
+          onClaimProgression={claimLevelRewards}
           clanName={clanWarState.clans.find(c => c.id === profile.clanId)?.name}
           onClose={() => setProfileTab(null)}
         />

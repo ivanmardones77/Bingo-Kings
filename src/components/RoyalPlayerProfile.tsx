@@ -11,9 +11,11 @@ import { resolveCosmetics } from '../utils/cosmeticsModel';
 import type { CosmeticKind } from '../utils/cosmeticsModel';
 import { RoyalAchievements } from './RoyalAchievements';
 import { achievementSummary } from '../utils/achievementsModel';
+import { RoyalProgression, RoyalProgressionMini } from './RoyalProgression';
+import { levelForXP } from '../utils/progressionModel';
 
 export type { ProfileTab } from '../utils/profileModel';
-const tabs: [ProfileTab,string][] = [['overview','Trayectoria'],['identity','Personalización'],['collection','Colección'],['achievements','Logros'],['history','Crónica']];
+const tabs: [ProfileTab,string][] = [['overview','Trayectoria'],['progression','Progreso'],['identity','Personalización'],['collection','Colección'],['achievements','Logros'],['history','Crónica']];
 const filters: [HistoryFilter,string][] = [['all','Todas'],['won','Victorias'],['draw','Empates'],['lost','Derrotas']];
 const outcomes = {won:'Victoria',draw:'Empate',lost:'Derrota'};
 const displayName = (profile: PlayerProfile) => typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim() : 'Jugador Pro';
@@ -31,8 +33,8 @@ function StampArt({id}:{id:DaubStampId}) {
 function Stat({label,value,detail}:{label:string;value:React.ReactNode;detail?:string}) {
   return <div className="rp-stat"><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</div>;
 }
-interface CardProps {profile:PlayerProfile;onOpen:()=>void;onChronicle:()=>void;onAchievements:()=>void;hapticsEnabled:boolean;onToggleHaptics:()=>void}
-export function RoyalProfileCard({profile,onOpen,onChronicle,onAchievements,hapticsEnabled,onToggleHaptics}:CardProps) {
+interface CardProps {profile:PlayerProfile;onOpen:()=>void;onChronicle:()=>void;onAchievements:()=>void;onProgression:()=>void;hapticsEnabled:boolean;onToggleHaptics:()=>void}
+export function RoyalProfileCard({profile,onOpen,onChronicle,onAchievements,onProgression,hapticsEnabled,onToggleHaptics}:CardProps) {
   const c=career(profile), avatar=avatarFor(profile.avatarId), achievements=achievementSummary(profile);
   return <div className="royal-panel royal-profile-card" data-rc-banner={resolveCosmetics(profile).banner}><div>
     <div className="rp-card-hero">
@@ -40,10 +42,11 @@ export function RoyalProfileCard({profile,onOpen,onChronicle,onAchievements,hapt
       <button className="rp-primary rp-open" type="button" onClick={onOpen} aria-haspopup="dialog">Mi perfil <span aria-hidden="true">›</span></button>
     </div>
     <div className="rp-card-stats"><Stat label="Coronas" value={fmt(profile.trophies)}/><Stat label="Oro real" value={fmt(profile.coins)}/><Stat label="Victorias" value={`${fmt(c.wins)}/${fmt(c.games)}`}/></div>
+    <RoyalProgressionMini profile={profile} onOpen={onProgression}/>
     <div className="rp-card-actions"><button type="button" onClick={onAchievements} aria-haspopup="dialog">Logros {achievements.earned}/{achievements.total}</button><button type="button" onClick={onChronicle} aria-haspopup="dialog">Crónica real</button><button type="button" onClick={onToggleHaptics} aria-pressed={hapticsEnabled}>Vibración · {hapticsEnabled?'Activa':'Off'}</button></div>
   </div></div>;
 }
-interface Props {profile:PlayerProfile;initialTab:ProfileTab;onClose:()=>void;onIdentity:(name:string,avatarId:string)=>void;onSelectStamp:(id:DaubStampId)=>void;onEquipCosmetic:(kind:CosmeticKind,id:string)=>void;onDailyQuests:()=>void;clanName?:string}
+interface Props {profile:PlayerProfile;initialTab:ProfileTab;onClose:()=>void;onIdentity:(name:string,avatarId:string)=>void;onSelectStamp:(id:DaubStampId)=>void;onEquipCosmetic:(kind:CosmeticKind,id:string)=>void;onDailyQuests:()=>void;onClaimProgression:()=>string;clanName?:string}
 interface State {tab:ProfileTab;filter:HistoryFilter;name:string;avatar:string;notice:string}
 
 // Native modal provides an inert background and focus containment. The actual
@@ -103,5 +106,5 @@ export class RoyalPlayerProfile extends React.Component<Props,State> {
       {entries.length===0 ? <div className="rp-empty">{all.length===0?'Tu crónica comienza con la primera batalla.':'No hay batallas de este tipo en tu crónica reciente.'}</div> : <div className="rp-history">{entries.map((entry,i)=>{const outcome=historyOutcome(entry),date=new Date(entry.playedAt);return <article key={`${entry.id}-${i}`} data-outcome={outcome}><div><span className="rp-outcome">{outcomes[outcome]}</span><strong>vs {entry.opponentName}</strong><small>{entry.arenaName} · {entry.wasPvp?'PvP':entry.bossStage?`Señor ${entry.bossStage}/5`:'IA'}</small><small>{fmt(entry.bingosCount)} bingos · {fmt(entry.perfects)} perfectos</small></div><div className="rp-result"><strong>{fmt(entry.playerScore)} — {fmt(entry.rivalScore)}</strong><small>{Number.isFinite(date.getTime())?date.toLocaleDateString('es-ES'):''}</small></div></article>;})}</div>}
     </section>;
   }
-  render(){const {profile,onClose}=this.props,c=career(profile),avatar=avatarFor(profile.avatarId);return <dialog className="royal-player-profile" aria-modal="true" aria-labelledby="rp-title" ref={el=>{this.dialog=el;}}><div className="rp-shell"><header className="rp-header" data-rc-banner={resolveCosmetics(profile).banner}><div className="rp-hero"><Crest id={avatar.id} profile={profile}/><div className="rp-hero-copy"><span className="rp-eyebrow">Salón de los campeones</span><h2 id="rp-title">{displayName(profile)}</h2><p>{c.rank.title} · Liga {c.league.name}</p><PlayerTitle profile={profile}/></div><button className="rp-close" type="button" aria-label="Cerrar perfil" onClick={onClose}>×</button></div><div className="rp-resources"><Stat label="Coronas" value={fmt(profile.trophies)}/><Stat label="Oro real" value={fmt(profile.coins)}/><Stat label="Experiencia" value={`${fmt(profile.xp)} XP`}/><Stat label="Sellos de maná" value={fmt(profile.freePowerTokens)}/></div></header><nav className="rp-tabs" aria-label="Secciones del perfil">{tabs.map(([id,label])=><button type="button" key={id} aria-pressed={this.state.tab===id} onClick={()=>this.selectTab(id)}>{label}</button>)}</nav><div className="rp-content" ref={el=>{this.content=el;}}>{this.state.tab==='overview'?this.overview():this.state.tab==='identity'?this.identity():this.state.tab==='collection'?<RoyalCollection profile={profile} onEquip={this.props.onEquipCosmetic}/>:this.state.tab==='achievements'?<RoyalAchievements profile={profile} onEquip={this.props.onEquipCosmetic} onDailyQuests={this.props.onDailyQuests}/>:this.history()}</div><footer className="rp-footer"><span>Tu progreso local · BINGO KINGS</span><button type="button" onClick={onClose}>Volver</button></footer></div></dialog>;}
+  render(){const {profile,onClose}=this.props,c=career(profile),avatar=avatarFor(profile.avatarId);return <dialog className="royal-player-profile" aria-modal="true" aria-labelledby="rp-title" ref={el=>{this.dialog=el;}}><div className="rp-shell"><header className="rp-header" data-rc-banner={resolveCosmetics(profile).banner}><div className="rp-hero"><Crest id={avatar.id} profile={profile}/><div className="rp-hero-copy"><span className="rp-eyebrow">Salón de los campeones</span><h2 id="rp-title">{displayName(profile)}</h2><p>{c.rank.title} · Liga {c.league.name}</p><PlayerTitle profile={profile}/></div><button className="rp-close" type="button" aria-label="Cerrar perfil" onClick={onClose}>×</button></div><div className="rp-resources"><Stat label="Coronas" value={fmt(profile.trophies)}/><Stat label="Oro real" value={fmt(profile.coins)}/><Stat label={`Nivel ${fmt(levelForXP(profile.xp))}`} value={`${fmt(profile.xp)} XP`}/><Stat label="Sellos de maná" value={fmt(profile.freePowerTokens)}/></div></header><nav className="rp-tabs" aria-label="Secciones del perfil">{tabs.map(([id,label])=><button type="button" key={id} aria-pressed={this.state.tab===id} onClick={()=>this.selectTab(id)}>{label}</button>)}</nav><div className="rp-content" ref={el=>{this.content=el;}}>{this.state.tab==='overview'?this.overview():this.state.tab==='progression'?<RoyalProgression profile={profile} onClaim={this.props.onClaimProgression}/>:this.state.tab==='identity'?this.identity():this.state.tab==='collection'?<RoyalCollection profile={profile} onEquip={this.props.onEquipCosmetic}/>:this.state.tab==='achievements'?<RoyalAchievements profile={profile} onEquip={this.props.onEquipCosmetic} onDailyQuests={this.props.onDailyQuests}/>:this.history()}</div><footer className="rp-footer"><span>Tu progreso local · BINGO KINGS</span><button type="button" onClick={onClose}>Volver</button></footer></div></dialog>;}
 }
