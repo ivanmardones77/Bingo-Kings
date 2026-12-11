@@ -118,6 +118,7 @@ import './royal-adventure15.css';
 import './royal-legends16.css';
 import './royal-worlds17.css';
 import './royal-immersion20.css';
+import './royal-playability21.css';
 import { RoyalWorldLayer } from './components/RoyalWorld';
 import { worldForEncounter, readWorldOptions, writeWorldOptions, normalizeWorldOptions } from './utils/worldsModel';
 import type { WorldOptions } from './utils/worldsModel';
@@ -3634,15 +3635,11 @@ export default function App() {
                       )}
 
                       <div className="min-w-0 flex-1">
-                        <div className="text-[11px] sm:text-xs font-semibold text-stone-400">
-                          Orbe ({calledBalls.length}/75)
+                        <div className="text-[11px] sm:text-xs font-semibold text-stone-400 truncate">
+                          Número ({calledBalls.length}/75){currentBall?.isCursed ? ' · Maldito' : ''}
                         </div>
-                        <div className="font-display font-extrabold text-sm sm:text-base text-[#FAF3E0] leading-tight truncate">
-                          {currentBall
-                            ? `${currentBall.letter}-${currentBall.number}${
-                                currentBall.isCursed ? ' · Maldito' : ''
-                              }`
-                            : 'Invocando...'}
+                        <div className="royal-current-call text-[#FAF3E0]" data-royal-call-cursed={Boolean(currentBall?.isCursed)} aria-live="polite" aria-atomic="true">
+                          {currentBall ? `${currentBall.letter}-${currentBall.number}` : '—'}
                         </div>
                         <div className="text-[10px] sm:text-[11px] text-amber-300 mt-0.5 truncate">
                           {cursedAlert
@@ -3791,6 +3788,7 @@ export default function App() {
                   disabled={unclaimedPatterns.length === 0}
                   onClick={handleClaimBingo}
                   data-royal-claim
+                  title={unclaimedPatterns.length > 0 ? unclaimedPatterns.map(p => p.name).join(' + ') : 'Completa una línea, 4 esquinas o X'}
                   className={`w-full mx-auto ${
                     playerCards.length === 1
                       ? 'max-w-[min(100%,calc(100dvh-258px))] sm:max-w-[min(100%,calc(100dvh-305px))] lg:max-w-[clamp(300px,calc(100dvh-325px),440px)]'
@@ -3804,12 +3802,10 @@ export default function App() {
                   <Award className="w-5 h-5" />
                   <span>
                     {unclaimedPatterns.length > 0
-                      ? `¡CANTAR BINGO! (${unclaimedPatterns
-                          .map((p) => p.name)
-                          .join(' + ')})`
+                      ? '¡CANTAR BINGO!'
                       : nearBingoAnyCard
-                      ? '¡A 1 runa de completar Bingo!'
-                      : 'Completa una línea, 4 esquinas o X'}
+                      ? 'BINGO · A 1 casilla'
+                      : 'BINGO'}
                   </span>
                 </button>
                 </div>
