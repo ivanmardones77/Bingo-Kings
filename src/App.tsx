@@ -29,7 +29,6 @@ import {
   Hammer,
   Music,
   ScrollText,
-  Smartphone,
   Crown,
   Gem,
   History,
@@ -62,7 +61,6 @@ import {
   AVATARS,
   CAMPAIGN_BOSSES,
   CLAN_EMBLEMS,
-  DAUB_STAMPS,
   DEFAULT_PLAYER_STATS,
   MAX_RELIC_LEVEL,
   MYTHIC_RELICS,
@@ -116,7 +114,9 @@ import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { ClanModal } from './components/ClanModal';
 import { CampaignModal } from './components/CampaignModal';
-import { RoyalChronicleModal } from './components/RoyalChronicleModal';
+import { RoyalProfileCard, RoyalPlayerProfile } from './components/RoyalPlayerProfile';
+import type { ProfileTab } from './components/RoyalPlayerProfile';
+import './royal-profile10.css';
 import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
@@ -175,7 +175,7 @@ export default function App() {
   const [showDailyRewards, setShowDailyRewards] = useState(false);
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showCampaignModal, setShowCampaignModal] = useState(false);
-  const [showChronicleModal, setShowChronicleModal] = useState(false);
+  const [profileTab, setProfileTab] = useState<ProfileTab | null>(null);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [showCalledBoardModal, setShowCalledBoardModal] = useState(false);
@@ -2488,9 +2488,6 @@ export default function App() {
   const recentBalls = calledBalls.slice(1, 5);
   const league = getLeagueInfo(profile.trophies);
   const nobilityRank = getNobilityRank(profile.wins);
-  const activeStampMeta =
-    DAUB_STAMPS.find((s) => s.id === (profile.daubStamp || 'classic')) ||
-    DAUB_STAMPS[0];
   const selectedAvatar =
     AVATARS.find((a) => a.id === profile.avatarId) || AVATARS[0];
   const isDoubleActive = nowMs < doubleUntil;
@@ -3111,123 +3108,14 @@ export default function App() {
 
             {/* Right Column: Champion Profile, Private Citadel Room & Shortcuts */}
             <aside className="royal-side-column lg:col-span-5 flex flex-col gap-5">
-              {/* Champion Plaque */}
-              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
-                <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div
-                      className={`royal-profile-emblem w-14 h-14 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_6px_14px_rgba(0,0,0,0.65)] flex items-center justify-center text-2xl shrink-0`}
-                    >
-                      <RoyalEmblem id={selectedAvatar.id} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <label
-                        htmlFor="player-name"
-                        className="text-xs font-display font-bold text-amber-200/90 block mb-1"
-                      >
-                        Tu Título de Campeón
-                      </label>
-                      <input
-                        id="player-name"
-                        type="text"
-                        maxLength={18}
-                        value={profile.name}
-                        onChange={(e) =>
-                          updateProfile((prev) => ({ ...prev, name: e.target.value }))
-                        }
-                        className="w-full px-3.5 py-2 rounded-xl bg-[#09070B] border border-amber-400/20 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] text-sm font-display font-bold text-[#FAF3E0] focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    {AVATARS.map((av) => (
-                      <button
-                        key={av.id}
-                        type="button"
-                        onClick={() =>
-                          updateProfile((prev) => ({ ...prev, avatarId: av.id }))
-                        }
-                        aria-label={`Elegir emblema ${av.label}`}
-                        aria-pressed={profile.avatarId === av.id}
-                        data-royal-emblem
-                        className={`flex-1 py-2 rounded-xl border-b-[3px] text-lg transition-all active:translate-y-[1px] ${
-                          profile.avatarId === av.id
-                            ? 'bg-gradient-to-b from-amber-400/30 to-amber-700/25 border border-amber-300 border-b-amber-700 shadow-[0_4px_12px_rgba(217,119,6,0.28)]'
-                            : 'bg-[#100C13] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/40'
-                        }`}
-                      >
-                        <RoyalEmblem id={av.id} />
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="royal-stats grid grid-cols-3 gap-2.5 pt-2 border-t border-amber-400/15">
-                    <div className="rounded-xl bg-[#09070B] border border-amber-400/15 p-3 shadow-[inset_0_3px_8px_rgba(0,0,0,0.8)]">
-                      <div className="text-[11px] text-stone-400">Nobleza · Coronas</div>
-                      <div className={`font-display font-extrabold text-sm ${nobilityRank.color}`}>
-                        {nobilityRank.title}
-                      </div>
-                      <div className="font-mono-tabular font-black text-base text-[#FAF3E0]">
-                        {profile.trophies.toLocaleString('es-ES')} 🏆
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-[#09070B] border border-amber-400/15 p-3 shadow-[inset_0_3px_8px_rgba(0,0,0,0.8)]">
-                      <div className="text-[11px] text-stone-400">Oro Real</div>
-                      <div className="font-mono-tabular font-black text-base text-amber-300 mt-1">
-                        {profile.coins.toLocaleString('es-ES')}
-                      </div>
-                      <div className="text-[11px] text-stone-400 font-mono-tabular">
-                        Récord {profile.bestScore.toLocaleString('es-ES')}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-[#09070B] border border-amber-400/15 p-3 shadow-[inset_0_3px_8px_rgba(0,0,0,0.8)]">
-                      <div className="text-[11px] text-stone-400">Victorias</div>
-                      <div className="font-mono-tabular font-black text-base text-emerald-300 mt-1">
-                        {profile.wins}/{profile.gamesPlayed}
-                      </div>
-                      <div className="text-[11px] text-stone-400 font-mono-tabular">
-                        Racha {profile.winStreak} 🔥
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Quick Chronicle / Daub Stamp + Mobile Haptics Row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowChronicleModal(true)}
-                      className="rounded-xl bg-[#09070B] border border-amber-400/20 hover:border-amber-300/50 px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors"
-                    >
-                      <span className="flex items-center gap-1.5 font-display font-bold text-amber-200 truncate">
-                        <span>{activeStampMeta.symbol}</span>
-                        <span className="truncate">Sello: {activeStampMeta.name}</span>
-                      </span>
-                      <span className="text-amber-300 font-display font-black shrink-0">
-                        Crónica
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setHapticsEnabled(haptics.toggle())}
-                      className="rounded-xl bg-[#09070B] border border-amber-400/15 hover:border-amber-400/35 px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors"
-                    >
-                      <span className="flex items-center gap-1.5 font-display font-bold text-[#EDE4D3] truncate">
-                        <Smartphone className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span className="truncate">Vibración móvil</span>
-                      </span>
-                      <span
-                        className={`font-mono-tabular font-black shrink-0 ${
-                          hapticsEnabled ? 'text-emerald-300' : 'text-stone-500'
-                        }`}
-                      >
-                        {hapticsEnabled ? 'Activa' : 'Off'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+              {/* Champion Plaque - compact entry to the full player dossier */}
+              <RoyalProfileCard
+                profile={profile}
+                onOpen={() => setProfileTab('overview')}
+                onChronicle={() => setProfileTab('history')}
+                hapticsEnabled={hapticsEnabled}
+                onToggleHaptics={() => setHapticsEnabled(haptics.toggle())}
+              />
 
               {/* Private PvP Citadel Room Box */}
               <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
@@ -3407,7 +3295,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setShowChronicleModal(true)}
+                  onClick={() => setProfileTab('history')}
                   className="rounded-2xl p-3.5 bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-4 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
@@ -4349,11 +4237,14 @@ export default function App() {
         />
       )}
 
-      {showChronicleModal && (
-        <RoyalChronicleModal
+      {profileTab !== null && (
+        <RoyalPlayerProfile
           profile={profile}
+          initialTab={profileTab}
           onSelectStamp={handleSelectDaubStamp}
-          onClose={() => setShowChronicleModal(false)}
+          onIdentity={(name, avatarId) => updateProfile((prev) => ({ ...prev, name, avatarId }))}
+          clanName={clanWarState.clans.find(c => c.id === profile.clanId)?.name}
+          onClose={() => setProfileTab(null)}
         />
       )}
 

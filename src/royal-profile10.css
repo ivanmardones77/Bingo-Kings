@@ -1,0 +1,110 @@
+/* Royal Profile 10 - scoped to the champion card and native player dossier. */
+.royal-profile-card,.royal-player-profile {--rp-gold:#e5c38a;--rp-ink:#222027;--rp-muted:#bbb1a0;--rp-line:#977a50;--rp-paper:url('./assets/royal-painted/pigment.webp');--rp-hall:url('./assets/royal-painted/hall.webp');color:#f7ecd5;font-family:inherit;}
+.royal-profile-card .rp-card-hero {display:flex;align-items:center;gap:12px;min-width:0;}
+.rp-card-name {flex:1;min-width:0;display:grid;gap:3px;}
+.rp-eyebrow {color:var(--rp-gold);font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;line-height:1.2;}
+.rp-card-name strong {font-family:Georgia,serif;font-size:clamp(16px,1.4vw,23px);line-height:1.15;overflow-wrap:anywhere;}
+.rp-card-name small {font-size:12px;color:#ddd0b6;}
+.rp-crest {width:64px;height:72px;flex-shrink:0;display:grid;place-items:center;position:relative;isolation:isolate;}
+.rp-crest::before {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(125deg,#d4ad71,#755231 45%,#e0c596 75%,#8b663c);clip-path:polygon(5% 0,95% 0,95% 70%,50% 100%,5% 70%);}
+.rp-crest::after {content:'';position:absolute;inset:3px;z-index:-1;background:linear-gradient(125deg,#3b475c,#1c2335 65%),var(--rp-paper);clip-path:polygon(5% 0,95% 0,95% 70%,50% 100%,5% 70%);}
+.rp-crest .royal-emblem-icon {width:80%;height:80%;max-width:100%;max-height:100%;filter:drop-shadow(0 3px 2px #09090ab0);}
+.rp-card-stats,.rp-resources {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.rp-card-stats {margin-top:12px;}
+.rp-stat {min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px 12px;border:1px solid #9b805455;background:linear-gradient(125deg,#212936e8,#151922f5),var(--rp-paper);box-shadow:inset 0 1px #cab48222;}
+.rp-stat>span {font-size:11px;color:#d4c7b1;line-height:1.25;}
+.rp-stat strong {font-size:clamp(17px,2vw,24px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;color:#f5dcaa;overflow-wrap:anywhere;}
+.rp-stat small {font-size:11px;line-height:1.3;color:#b9b1a3;overflow-wrap:anywhere;}
+.rp-card-stats .rp-stat {padding:8px;}
+.rp-card-stats .rp-stat strong {font-size:17px;}
+.rp-card-actions {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+.royal-profile-card button,.royal-player-profile button {cursor:pointer;font:inherit;font-weight:700;min-height:40px;padding:8px 11px;color:#f4e7cd;background:linear-gradient(130deg,#303641,#1a202b);border:1px solid #9d8256;border-radius:3px;box-shadow:inset 0 1px #fff3;line-height:1.2;}
+.royal-profile-card button:focus-visible,.royal-player-profile :is(button,input):focus-visible {outline:2px solid #fff0b0;outline-offset:3px;}
+.royal-profile-card button:hover,.royal-player-profile button:not(:disabled):hover {filter:brightness(1.16);}
+.royal-profile-card .rp-primary,.royal-player-profile .rp-primary {background:linear-gradient(140deg,#e9d39f,#b38a4c 65%,#95703e);border-color:#f0d7a5;color:#2d231a;box-shadow:inset 0 0 0 2px #71553265;font-weight:900;}
+.royal-profile-card .rp-open {white-space:nowrap;font-size:12px;}
+.royal-profile-card .rp-card-actions button {font-size:11px;}
+.royal-player-profile {position:fixed;inset:0;margin:auto;padding:0;width:min(960px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);border:1px solid #d5b982;box-shadow:0 24px 80px #000b,0 0 0 4px #4e3b2b,0 0 0 5px #b19a71;overflow:hidden;background:#171c25;border-radius:3px;}
+.royal-player-profile::backdrop {background:#08090ccc;backdrop-filter:blur(4px);}
+.rp-shell {display:flex;flex-direction:column;max-height:calc(100dvh - 34px);min-width:0;background:linear-gradient(115deg,#27303deb,#161c27fa),var(--rp-paper);}
+.rp-header {flex:none;background:linear-gradient(90deg,#111925ec,#172032bb 52%,#20202d90),var(--rp-hall) center 46%/cover;border-bottom:1px solid #98774c;}
+.rp-hero {position:relative;display:flex;align-items:center;gap:20px;min-height:136px;padding:18px 24px 12px;}
+.rp-hero>.rp-crest {width:90px;height:103px;}
+.rp-hero-copy {flex:1;min-width:0;padding-right:42px;}
+.rp-hero-copy h2 {margin:4px 0;font:900 clamp(24px,4vw,40px)/1.07 Georgia,serif;color:#fff0d0;overflow-wrap:anywhere;text-shadow:0 2px #12151c;}
+.rp-hero-copy p {margin:0;color:#e3c697;font-size:14px;}
+.royal-player-profile .rp-close {position:absolute;top:12px;right:12px;width:40px;min-height:40px;padding:0;font:400 28px/1 Georgia,serif;background:#17202bd9;}
+.rp-resources {grid-template-columns:repeat(4,minmax(0,1fr));padding:0 24px 16px;}
+.rp-resources .rp-stat {background:#121923dd;padding:8px 11px;}
+.rp-tabs {flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px 24px;background:#1a222e;border-bottom:1px solid #8e7653;}
+.royal-player-profile button[aria-pressed=true] {border-color:#f0c77a;background:linear-gradient(125deg,#62482f,#3e3025);color:#fff3d4;box-shadow:inset 0 -3px #d5af72;}
+.rp-tabs button {font-family:Georgia,serif;text-align:center;min-width:0;font-size:14px;}
+.rp-content {min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9c8258 #19202a;padding:20px 24px;display:grid;gap:20px;}
+.rp-content h3 {margin:0 0 10px;font:700 19px/1.2 Georgia,serif;color:#f3ddae;}
+.rp-section-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.rp-section-head h3 {margin:0;}
+.rp-section-head>span,.rp-section-head>small,.rp-section-head>strong {font-size:12px;color:#e1c59a;font-weight:700;}
+.rp-rank-panel {padding:14px 16px;border:1px solid #ac8b59;background:linear-gradient(100deg,#56402985,#1a2229e8),var(--rp-paper);}
+.rp-rank-panel .rp-section-head h3 {font-size:24px;margin-top:3px;}
+.rp-progress {height:9px;background:#0d1219;border:1px solid #9f865f;overflow:hidden;}
+.rp-progress>span {height:100%;display:block;background:linear-gradient(90deg,#9b653b,#e5c38a);}
+.rp-progress-caption {font-size:12px;color:#dfcfb4;display:flex;justify-content:space-between;gap:10px;margin-top:7px;}
+.rp-stat-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.rp-campaign {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
+.rp-boss {min-width:0;border:1px solid #8a7353;background:#171e28;padding:5px;display:flex;flex-direction:column;gap:5px;}
+.rp-boss-art {aspect-ratio:1.35;position:relative;overflow:hidden;}
+.rp-boss-art .royal-champion-art {position:absolute;inset:0;display:block;width:100%;height:100%;}
+.rp-boss-art img {width:100%;height:100%;object-fit:cover;object-position:center 35%;}
+.rp-boss strong {font:700 12px/1.25 Georgia,serif;overflow-wrap:anywhere;}
+.rp-boss small {font-size:10px;color:#c5b9a2;}
+.rp-boss[data-status=cleared] {border-color:#79ad8c;}.rp-boss[data-status=cleared] small{color:#9fe0bb;}
+.rp-boss[data-status=next] {border-color:#e8c37e;}.rp-boss[data-status=next] small{color:#e8c37e;}
+.rp-boss[data-status=locked] .rp-boss-art {filter:saturate(.55) brightness(.8);}
+.rp-kit {border-top:1px solid #a68b5855;padding-top:12px;}
+.rp-kit p,.rp-note {font-size:12px;line-height:1.5;color:#c6bdab;margin:6px 0;overflow-wrap:anywhere;}
+.rp-kit-spells {display:flex;flex-wrap:wrap;gap:6px;}
+.rp-kit-spells>span {display:flex;align-items:center;gap:6px;background:#141d28;border:1px solid #967b5055;padding:5px 8px;font-size:12px;}
+.rp-kit-spells svg {width:25px;height:25px;}
+.rp-identity-line {display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+.rp-identity-line>div:last-child {flex:1;min-width:0;display:grid;gap:5px;}
+.rp-identity-line label {font-size:13px;font-weight:700;color:#e9d2a3;}
+.rp-identity-line input {min-width:0;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #a88b5d;background:#131b25;color:#f8eed5;font:700 17px/1.3 Georgia,serif;border-radius:3px;}
+.rp-identity-line small {color:#bfb5a0;font-size:11px;line-height:1.35;}
+.rp-emblems,.rp-stamps {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
+.rp-emblems button,.rp-stamps button {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere;text-align:center;padding:8px;font-size:12px;}
+.rp-emblems .rp-crest {width:48px;height:54px;}
+.rp-save {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 4px;}
+.rp-save span {font-size:12px;color:#cce2ba;}
+.rp-stamps {grid-template-columns:repeat(5,minmax(0,1fr));}
+.rp-stamp-icon {display:grid;place-items:center;width:44px;height:44px;}
+.rp-stamp-icon svg {width:100%;height:100%;max-width:100%;max-height:100%;}
+.rp-stamps strong {font-size:12px;line-height:1.2;}
+.rp-stamps small {font-size:10px;color:#d8c6a9;}
+.royal-player-profile button:disabled {opacity:.6;cursor:not-allowed;}
+.rp-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0;}
+.rp-filters button {font-size:12px;min-width:0;}
+.rp-history {display:grid;gap:7px;}
+.rp-history article {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid #8c76514d;background:#171f2a;border-left:3px solid #b5905c;}
+.rp-history article>div {display:grid;gap:4px;min-width:0;}
+.rp-history strong {font-size:13px;overflow-wrap:anywhere;}
+.rp-history small {font-size:11px;color:#c2b9a7;overflow-wrap:anywhere;}
+.rp-history .rp-result {flex:0 1 36%;text-align:right;font-variant-numeric:tabular-nums;}
+.rp-outcome {font-weight:800;font-size:11px;color:#e6c27e;}
+.rp-history [data-outcome=won] {border-left-color:#87bc98;}.rp-history [data-outcome=won] .rp-outcome{color:#a7e4bd;}
+.rp-history [data-outcome=lost] {border-left-color:#be756c;}.rp-history [data-outcome=lost] .rp-outcome{color:#f4a8a2;}
+.rp-empty {padding:28px 16px;text-align:center;background:#161d27;border:1px dashed #967c58;color:#c4b8a2;font-size:14px;}
+.rp-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 24px;flex:none;border-top:1px solid #8d7653;background:#151c27;}
+.rp-footer>span {font-size:11px;color:#c8b99c;}
+@media(max-width:640px){.royal-player-profile{width:calc(100% - 16px);max-height:calc(100dvh - 16px);} .rp-shell{max-height:calc(100dvh - 18px);}.rp-hero{gap:10px;min-height:98px;padding:12px 12px 8px;}.rp-hero>.rp-crest{width:58px;height:66px;}.rp-hero-copy h2{font-size:25px;}.rp-hero-copy p{font-size:12px;}.rp-resources{padding:0 10px 10px;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}.rp-resources .rp-stat{padding:6px 8px;gap:3px;}.rp-resources .rp-stat strong{font-size:17px;}.rp-tabs{padding:6px 10px;gap:4px;}.rp-tabs button{font-size:12px;padding:7px 3px;}.rp-content{padding:12px;gap:14px;}.rp-content h3{font-size:17px;}.rp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.rp-stat{padding:9px;}.rp-campaign{grid-template-columns:repeat(3,minmax(0,1fr));}.rp-emblems,.rp-stamps{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}.rp-filters{grid-template-columns:repeat(2,minmax(0,1fr));}.rp-footer{padding:6px 10px;}.rp-footer>span{font-size:10px;}.rp-card-hero{gap:8px!important;}.rp-card-hero>.rp-crest{width:46px;height:54px;}.rp-card-name strong{font-size:16px;}}
+@media(max-height:530px){.rp-hero{min-height:64px;padding-block:6px;}.rp-hero>.rp-crest{width:50px;height:58px;}.rp-hero-copy h2{font-size:23px;}.rp-resources{padding-bottom:6px;grid-template-columns:repeat(4,minmax(0,1fr));}.rp-resources .rp-stat{padding:4px 7px;}.rp-resources .rp-stat strong{font-size:16px;}.rp-tabs{padding-block:4px;}.rp-footer{padding-block:4px;}.rp-content{padding-block:8px;}}
+@media(prefers-reduced-motion:reduce){.royal-player-profile *{transition:none!important;animation:none!important;}}
+/* Keep the campaign portraits within the first desktop view whenever possible. */
+.rp-rank-panel {background:linear-gradient(100deg,#51402eee,#1a2229f5),var(--rp-paper);}
+@media (min-width:1000px) and (min-height:760px){
+ .rp-hero{min-height:112px;padding:12px 24px 8px;}.rp-hero>.rp-crest{width:76px;height:86px;}
+ .rp-resources{padding-bottom:10px;}.rp-resources .rp-stat{padding-block:7px;}
+ .rp-content{padding-block:14px;gap:14px;}.rp-rank-panel{padding-block:10px;}
+ .rp-content h3{margin-bottom:7px;}.rp-section-head h3{margin-bottom:0;}
+ .rp-stat-grid .rp-stat{padding-block:7px;gap:3px;}.rp-stat-grid .rp-stat strong{font-size:21px;}
+ .rp-boss-art{aspect-ratio:1.55;}
+}
