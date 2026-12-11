@@ -33,6 +33,7 @@ import {
   Crown,
   Gem,
   History,
+  BookOpen,
 } from 'lucide-react';
 import {
   ArenaMode,
@@ -102,6 +103,9 @@ import { ClanModal } from './components/ClanModal';
 import { CampaignModal } from './components/CampaignModal';
 import { RoyalChronicleModal } from './components/RoyalChronicleModal';
 import { SplashScreen } from './components/SplashScreen';
+import { TutorialModal } from './components/TutorialModal';
+
+const TUTORIAL_DONE_KEY = 'bingo_kings_tutorial_done';
 
 interface RoundSummary {
   won: boolean;
@@ -157,7 +161,28 @@ export default function App() {
   const [showCampaignModal, setShowCampaignModal] = useState(false);
   const [showChronicleModal, setShowChronicleModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [showClansModal, setShowClansModal] = useState(false);
+
+  const handleEnterFromSplash = useCallback(() => {
+    setShowSplash(false);
+    try {
+      if (localStorage.getItem(TUTORIAL_DONE_KEY) !== '1') {
+        setShowTutorialModal(true);
+      }
+    } catch {
+      setShowTutorialModal(true);
+    }
+  }, []);
+
+  const handleCloseTutorial = useCallback(() => {
+    try {
+      localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setShowTutorialModal(false);
+  }, []);
 
   // Medieval Clans & Weekly Clan War State
   const [clansLoading, setClansLoading] = useState(true);
@@ -2340,7 +2365,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
       {showSplash && (
         <SplashScreen
-          onEnter={() => setShowSplash(false)}
+          onEnter={handleEnterFromSplash}
           muted={muted}
           onToggleMute={() => setMuted(soundEngine.toggleMute())}
         />
@@ -2449,6 +2474,16 @@ export default function App() {
               <span className="hidden sm:inline">
                 Tesoro{hasUnclaimedDaily ? ' · ¡Hoy!' : ''}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTutorialModal(true)}
+              aria-label="Abrir tutorial"
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/20 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
+            >
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+              <span className="hidden sm:inline">Tutorial</span>
             </button>
 
             <button
@@ -4134,17 +4169,32 @@ export default function App() {
                   o aliados con código de ciudadela.
                 </li>
               </ul>
-              <button
-                type="button"
-                onClick={() => setShowRulesModal(false)}
-                className="mt-5 w-full py-3 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65)] transition-all active:translate-y-[2px] active:border-b-2"
-              >
-                ¡Al combate!
-              </button>
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRulesModal(false);
+                    setShowTutorialModal(true);
+                  }}
+                  className="w-full py-3 rounded-2xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/35 border-b-[4px] border-b-[#070509] text-amber-200 font-display font-bold text-sm flex items-center justify-center gap-2 transition-all active:translate-y-[2px]"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Ver Tutorial</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRulesModal(false)}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65)] transition-all active:translate-y-[2px] active:border-b-2"
+                >
+                  ¡Al combate!
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      {showTutorialModal && <TutorialModal onClose={handleCloseTutorial} />}
     </div>
   );
 }
