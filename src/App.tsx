@@ -117,6 +117,10 @@ import { CampaignModal } from './components/CampaignModal';
 import { RoyalProfileCard, RoyalPlayerProfile } from './components/RoyalPlayerProfile';
 import type { ProfileTab } from './components/RoyalPlayerProfile';
 import './royal-profile10.css';
+import './royal-collection11.css';
+import './royal-achievements12.css';
+import { PlayerIdentityArt } from './components/RoyalPlayerCosmetics';
+import { equipCosmetic } from './utils/cosmeticsModel';
 import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
@@ -3113,6 +3117,7 @@ export default function App() {
                 profile={profile}
                 onOpen={() => setProfileTab('overview')}
                 onChronicle={() => setProfileTab('history')}
+                onAchievements={() => setProfileTab('achievements')}
                 hapticsEnabled={hapticsEnabled}
                 onToggleHaptics={() => setHapticsEnabled(haptics.toggle())}
               />
@@ -3395,7 +3400,7 @@ export default function App() {
                     <div
                       className={`royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
                     >
-                      <RoyalEmblem id={selectedAvatar.id} />
+                      <PlayerIdentityArt profile={profile} avatarId={selectedAvatar.id} />
                     </div>
                     <div className="font-display font-bold text-sm text-[#FAF3E0]">
                       {profile.name || 'Tú'}
@@ -3861,7 +3866,7 @@ export default function App() {
                   playerCards.length > 1 ? 'lg:col-span-3' : 'lg:col-span-4'
                 } royal-spell-stack order-2 lg:order-1 flex flex-col gap-3`}
               >
-                <RoyalBattleStandard avatarId={selectedAvatar.id} name={profile.name} arena={activeArena.name} score={score} />
+                <RoyalBattleStandard avatarId={selectedAvatar.id} name={profile.name} arena={activeArena.name} score={score} profile={profile} />
                 {/* Arcane Mana Bar & Equipped 3-Spell Loadout */}
                 <div className="royal-stage-panel royal-mana-panel rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
                   <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-2.5 sm:p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-col gap-2.5 sm:gap-3">
@@ -4243,6 +4248,8 @@ export default function App() {
           initialTab={profileTab}
           onSelectStamp={handleSelectDaubStamp}
           onIdentity={(name, avatarId) => updateProfile((prev) => ({ ...prev, name, avatarId }))}
+          onEquipCosmetic={(kind, id) => updateProfile((prev) => equipCosmetic(prev, kind, id))}
+          onDailyQuests={() => { setProfileTab(null); setShowQuestsModal(true); }}
           clanName={clanWarState.clans.find(c => c.id === profile.clanId)?.name}
           onClose={() => setProfileTab(null)}
         />

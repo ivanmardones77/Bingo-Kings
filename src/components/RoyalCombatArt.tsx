@@ -1,13 +1,16 @@
 import { useId } from 'react';
 import { RoyalEmblem } from './RoyalEmblem';
+import { PlayerIdentityArt } from './RoyalPlayerCosmetics';
+import { cosmeticTitle, resolveCosmetics } from '../utils/cosmeticsModel';
+import type { PlayerProfile } from '../types/game';
 
 // Decorative live vector art: no embedded text, no external requests.
-export function RoyalBattleStandard({ avatarId, name, arena, score }: {avatarId:string; name:string; arena:string; score:number}) {
-  return <section className="royal-standard" aria-label="Tu campeon">
+export function RoyalBattleStandard({ avatarId, name, arena, score, profile }: {avatarId:string; name:string; arena:string; score:number;profile?:PlayerProfile}) {
+  return <section className="royal-standard" aria-label="Tu campeon" data-rc-banner={profile?resolveCosmetics(profile).banner:undefined}>
     <div className="royal-standard-heading"><span>Tu estandarte</span><span className="royal-standard-rule" aria-hidden="true" /></div>
     <div className="royal-standard-hero">
-      <div className="royal-standard-medallion"><RoyalEmblem id={avatarId} /></div>
-      <div className="royal-standard-caption"><strong>{name}</strong><small>{arena}</small><span className="royal-standard-score">{score.toLocaleString('es-ES')} <small>Gloria</small></span></div>
+      <div className="royal-standard-medallion">{profile?<PlayerIdentityArt profile={profile} avatarId={avatarId}/>:<RoyalEmblem id={avatarId}/>}</div>
+      <div className="royal-standard-caption"><strong>{name}</strong><small title={profile?cosmeticTitle(profile)||arena:arena}>{profile?cosmeticTitle(profile)||arena:arena}</small><span className="royal-standard-score">{score.toLocaleString('es-ES')} <small>Gloria</small></span></div>
     </div>
   </section>;
 }

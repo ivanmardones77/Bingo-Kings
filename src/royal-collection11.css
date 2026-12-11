@@ -1,0 +1,70 @@
+/* Optional painted cosmetics. Never change the carton's dimensions or match layout. */
+[data-rc-banner='linen']{--rc-cloth:#26374b;--rc-ornament:#8c774c;}
+[data-rc-banner='forest']{--rc-cloth:#24473b;--rc-ornament:#b0a069;}
+[data-rc-banner='crimson']{--rc-cloth:#652e34;--rc-ornament:#c19b66;}
+[data-rc-banner='astral']{--rc-cloth:#3d355b;--rc-ornament:#b3b0d1;}
+.rc-identity-art{position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;overflow:hidden;--rc-frame:#bd9762;}
+.rc-identity-art[data-rc-frame='silver']{--rc-frame:#c7c9c8;}
+.rc-identity-art[data-rc-frame='verdant']{--rc-frame:#83c1a0;}
+.rc-identity-art[data-rc-frame='royal']{--rc-frame:#f2d18a;}
+.rc-identity-art:not([data-rc-portrait='crest']){background:#161b22;padding:3px;box-shadow:inset 0 0 0 1px var(--rc-frame);border-radius:3px;}
+.rc-identity-art[data-rc-portrait='crest']:not([data-rc-frame='bronze']){box-shadow:inset 0 0 0 2px var(--rc-frame);}
+.rc-identity-art:not([data-rc-portrait='crest']):after{content:'';position:absolute;inset:2px;box-shadow:inset 0 0 0 1px var(--rc-frame),inset 0 0 0 3px #20191366;pointer-events:none;}
+.rc-identity-art img,.rc-portrait-card img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;}
+.rc-identity-art>.royal-emblem-icon{width:80%;height:80%;max-width:100%;max-height:100%;}
+.rp-crest:has(.rc-identity-art:not([data-rc-portrait='crest'])):before,.rp-crest:has(.rc-identity-art:not([data-rc-portrait='crest'])):after{display:none;}
+.rp-crest>.rc-identity-art{position:absolute;inset:0;}
+.royal-versus-emblem>.rc-identity-art{width:100%;height:100%;}
+.royal-standard-medallion>.rc-identity-art{position:absolute;inset:0;width:100%;height:100%;}
+.royal-standard[data-rc-banner]:not([data-rc-banner='linen']) .royal-standard-medallion:before{background:linear-gradient(90deg,#121018,var(--rc-cloth) 45%,var(--rc-ornament) 50%,var(--rc-cloth) 54%,#121018);}
+.royal-standard-caption>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rp-header[data-rc-banner]:not([data-rc-banner='linen']){background:linear-gradient(90deg,var(--rc-cloth),#141c29a6),var(--rp-hall) center 46%/cover;}
+.royal-profile-card[data-rc-banner]:not([data-rc-banner='linen'])>div{background:linear-gradient(130deg,var(--rc-cloth),#171922 72%),var(--rp-paper);}
+.rc-equipped-title{display:block;color:#ecd5a4;font-size:12px;line-height:1.2;font-family:Georgia,serif;font-style:italic;overflow-wrap:anywhere;}
+.rp-tabs{grid-template-columns:repeat(4,minmax(0,1fr));}
+.rc-wardrobe{min-width:0;display:grid;gap:12px;}
+.rc-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.rc-heading h3{margin:3px 0 0;}.rc-heading>strong{font-size:12px;color:#e3c18a;}
+.rc-preview,.rc-banner-card{position:relative;isolation:isolate;background:linear-gradient(135deg,#0f172499,transparent 58%,#101722aa),repeating-linear-gradient(45deg,transparent 0 11px,#f6dfb009 11px 12px),var(--rc-cloth);border:1px solid var(--rc-ornament);box-shadow:inset 0 0 0 3px #19151c65;}
+.rc-preview{display:flex;align-items:center;gap:14px;padding:12px;min-width:0;}
+.rc-preview:before,.rc-banner-card:before{content:'';position:absolute;inset:4px;border:1px solid var(--rc-ornament);pointer-events:none;opacity:.5;}
+.rc-preview>.rc-identity-art{width:76px;height:76px;flex:none;}
+.rc-preview>div{display:grid;gap:4px;min-width:0;}
+.rc-preview>div>strong{font:800 21px/1.1 Georgia,serif;overflow-wrap:anywhere;}
+.rc-preview small{font-size:11px;color:#e5d8bf;}
+.rc-kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;}
+.rc-kinds button{font-size:12px;min-width:0;}
+.rc-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch;}
+.rc-items .rc-item{min-width:0;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;overflow:hidden;padding:0;gap:0;min-height:0;}
+.rc-items .rc-item:disabled{opacity:1;cursor:not-allowed;background:#171c25;border-color:#706147;}
+.rc-item[data-unlocked='false'] :is(.rc-portrait-card,.rc-banner-card,.rc-frame-card,.rc-title-card){filter:saturate(.6) brightness(.78);}
+.rc-portrait-card{height:auto;aspect-ratio:1.3;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(ellipse,#4b4337,#202837);}
+.rc-portrait-card img{object-position:center 36%;}
+.rc-portrait-card>.royal-emblem-icon{width:50%;height:70%;max-width:96px;max-height:96px;}
+.rc-item-copy{display:grid;gap:4px;padding:10px;min-width:0;flex:1;}
+.rc-item-copy>strong{font:700 15px/1.2 Georgia,serif;color:#f5e1b5;overflow-wrap:anywhere;}
+.rc-item-copy>small{font-size:11px;line-height:1.3;color:#c5bca9;overflow-wrap:anywhere;}
+.rc-unlock-status{align-self:end;color:#d9bd89;font-size:11px;font-weight:800;}
+.rc-item[aria-pressed='true'] .rc-unlock-status{color:#b4e2c4;}
+.rc-meter{height:5px;background:#101620;border:1px solid #92754a70;display:block;margin-top:3px;}
+.rc-meter>span{display:block;height:100%;background:#c9a260;}
+.rc-frame-card,.rc-banner-card,.rc-title-card{height:100px;display:grid;place-items:center;padding:10px;min-width:0;background-color:#202633;}
+.rc-frame-card>.rc-identity-art{width:76px;height:76px;}
+.rc-banner-card>.royal-emblem-icon{width:62px;height:62px;max-width:90%;max-height:90%;}
+.rc-title-card{align-content:center;gap:4px;background:linear-gradient(125deg,#584431,#222d39);text-align:center;}
+.rc-title-card>span{color:#d5b675;font-size:20px;}
+.rc-title-card>strong{font:700 15px/1.15 Georgia,serif;color:#f0d7a2;overflow-wrap:anywhere;}
+@media(max-width:640px){.rp-tabs button{font-size:11px;overflow-wrap:anywhere;}.rc-items{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}.rc-kinds button{font-size:10px;padding:6px 2px;overflow-wrap:anywhere;}.rc-preview{gap:9px;padding:8px;}.rc-preview>.rc-identity-art{width:58px;height:58px;}.rc-preview>div>strong{font-size:17px;}.rc-item-copy{padding:7px;}.rc-item-copy>strong{font-size:13px;}.rc-item-copy>small{font-size:10px;}.rc-portrait-card{aspect-ratio:1.1;}}
+/* Gallery artwork keeps its full composition; no stretched or cropped faces. */
+.rc-portrait-card img{object-fit:contain;object-position:center;background:radial-gradient(ellipse,#39323a,#171c25);}
+@media(min-width:1000px) and (min-height:760px){
+ .royal-player-profile:has(.rc-wardrobe) .rp-hero{min-height:86px;padding-block:9px 5px;gap:14px;}
+ .royal-player-profile:has(.rc-wardrobe) .rp-hero>.rp-crest{width:63px;height:71px;}
+ .royal-player-profile:has(.rc-wardrobe) .rp-resources{padding-bottom:7px;}
+ .royal-player-profile:has(.rc-wardrobe) .rp-resources .rp-stat{padding-block:5px;gap:3px;}
+ .rc-wardrobe{gap:8px;}.rc-preview{padding:7px 10px;}.rc-preview>.rc-identity-art{width:54px;height:54px;}
+ .rc-items{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}.rc-portrait-card{aspect-ratio:1.38;}
+ .rc-item-copy{padding:7px;gap:3px;}.rc-item-copy>strong{font-size:14px;}.rc-item-copy>small{font-size:10px;}
+}
+.rc-portrait-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+.royal-standard[data-rc-banner]:not([data-rc-banner='linen']){background:linear-gradient(125deg,var(--rc-cloth),#171714 75%);border-color:var(--rc-ornament);}

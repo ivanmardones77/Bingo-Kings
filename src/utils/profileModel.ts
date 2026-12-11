@@ -2,7 +2,7 @@ import type { MatchHistoryEntry, PlayerProfile } from '../types/game';
 import { AVATARS, DAUB_STAMPS, DEFAULT_PLAYER_STATS, getLeagueInfo, getNobilityRank } from './bingoEngine';
 
 // Read-only presentation model. No migrations, reward grants or storage writes.
-export type ProfileTab = 'overview' | 'identity' | 'history';
+export type ProfileTab = 'overview' | 'identity' | 'history' | 'collection' | 'achievements';
 export type HistoryFilter = 'all' | 'won' | 'draw' | 'lost';
 export const count = (n: unknown) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
 export const fmt = (n: unknown) => count(n).toLocaleString('es-ES');

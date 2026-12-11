@@ -255,6 +255,7 @@ export interface PlayerProfile {
   stats?: PlayerStats;
   matchHistory?: MatchHistoryEntry[];
   clanId?: string | null;
+  cosmetics?: Partial<Record<'portrait' | 'title' | 'frame' | 'banner', string>>; // optional local cosmetic selections
 }
 
 export type ClanEmblemId = 'dragon' | 'lion' | 'iron' | 'raven' | 'griffin' | 'crown';

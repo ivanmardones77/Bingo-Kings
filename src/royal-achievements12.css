@@ -1,0 +1,31 @@
+/* Royal Achievements 12: profile-only, no geometry or rules in the battle. */
+.royal-player-profile .rp-tabs{grid-template-columns:repeat(5,minmax(0,1fr));}
+.royal-profile-card .rp-card-actions{grid-template-columns:repeat(3,minmax(0,1fr));}
+.royal-profile-card .rp-card-actions button{min-width:0;white-space:normal;line-height:1.25;overflow-wrap:anywhere;}
+.ra-hall{display:grid;gap:12px;min-width:0;}
+.ra-hall h3{margin:0;font:700 19px/1.2 Georgia,serif;color:#f4dfb1;}
+.ra-hall p{margin:0;line-height:1.4;}
+.ra-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border:1px solid #ac8b59;background:linear-gradient(100deg,#181d27f7,#2a302acb 58%,#34281be8),url('./assets/royal-painted/pigment.webp');box-shadow:inset 0 0 0 3px #211d18,inset 0 0 0 4px #a88b5338;}
+.ra-hero-copy{flex:1;min-width:0;display:grid;gap:7px;}
+.ra-hero h3{font-size:clamp(20px,2.4vw,31px);}
+.ra-hero p{font-size:12px;color:#d4c8ad;}
+.ra-total{width:103px;aspect-ratio:1;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;border:2px solid #d5b06b;border-radius:50%;box-shadow:0 0 0 4px #1f2027,0 0 0 5px #9d7d4a,inset 0 0 0 4px #4e402d;background:radial-gradient(ellipse,#443e32,#191f28 70%);text-align:center;}
+.ra-total>strong{font:700 32px/1 Georgia,serif;color:#ffe1a0;}.ra-total small{font-size:16px;color:#c0ae86;}.ra-total>span{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:#d3bb89;margin-top:5px;}
+.ra-progress{height:6px;min-width:0;background:#111720;border:1px solid #967b514f;overflow:hidden;}.ra-progress>span{display:block;height:100%;background:linear-gradient(90deg,#956638,#eacb81);}
+.ra-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;}.ra-heading small{color:#c6b99f;font-size:11px;}
+.ra-hall button{cursor:pointer;min-height:34px;border:1px solid #79664a;background:linear-gradient(#2c3139,#1c222b);color:#e8d7b5;font:700 12px/1.25 system-ui,sans-serif;padding:7px 9px;border-radius:3px;white-space:normal;overflow-wrap:anywhere;}
+.ra-hall button[aria-pressed=true]{color:#ffe8b0;border-color:#e6be78;background:linear-gradient(#58462c,#30271e);box-shadow:inset 0 0 0 1px #e0b56c5c;}
+.ra-hall button:disabled{opacity:.62;cursor:default;}.ra-hall button:focus-visible{outline:2px solid #ffdfa0;outline-offset:2px;}.ra-hall button:not(:disabled):hover{filter:brightness(1.13);}
+.ra-next{display:grid;gap:8px;}.ra-next-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.ra-next-item{display:flex;align-items:center;gap:9px;min-width:0;padding:8px;background:#1a222e;border:1px solid #776348;}.ra-next-item>div{flex:1;min-width:0;display:grid;gap:5px;}.ra-next-item strong{font:700 13px/1.15 Georgia,serif;color:#f0d7a2;overflow-wrap:anywhere;}.ra-next-item small{font-size:11px;color:#c7c1b2;}.ra-next-item .ra-medal{width:43px;flex:none;}
+.ra-tracks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}.ra-tracks button{display:grid;gap:3px;text-align:center;padding:5px 3px;min-width:0;}.ra-tracks small{font-size:10px;color:#d6bd89;}
+.ra-filters{display:flex;gap:5px;flex-wrap:wrap;}.ra-filters button{flex:1;min-width:0;}
+.ra-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start;}
+.ra-achievement{display:flex;align-items:flex-start;gap:9px;min-width:0;min-height:106px;padding:10px 8px;background:linear-gradient(135deg,#252c37,#171d26);border:1px solid #605848;box-shadow:inset 0 0 0 2px #151b24;}
+.ra-achievement[data-earned=true]{border-color:#bd985e;background:linear-gradient(135deg,#39352c,#1c252c);}
+.ra-medal{width:62px;height:auto;display:block;flex:none;filter:drop-shadow(0 3px 2px #0008);}.ra-medal[data-earned=false]{filter:saturate(.34) brightness(.77);}
+.ra-achievement-copy{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere;}.ra-tier{font-size:9px;letter-spacing:.07em;color:#b9a17c;text-transform:uppercase;}.ra-achievement-copy strong{font:700 15px/1.16 Georgia,serif;color:#f0d9ae;}.ra-achievement-copy>span:not(.ra-tier){font-size:11px;color:#c6c3b9;}.ra-status{font-size:10px;color:#c4c0b3;}.ra-achievement[data-earned=true] .ra-status{color:#c4dfac;}
+.ra-reward{display:grid;gap:5px;border-top:1px solid #8e765647;padding-top:5px;}.ra-reward span{font-size:10px;color:#dfc694;}.ra-reward button{padding:5px;min-height:30px;font-size:11px;}.ra-empty{padding:14px;border:1px dashed #846d4d;color:#d7c8ac;text-align:center;}
+@media(max-width:1000px){.ra-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.ra-tracks{grid-template-columns:repeat(4,minmax(0,1fr));}.ra-next-item .ra-medal{width:34px;}}
+@media(max-width:640px){.royal-player-profile .rp-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}.ra-hall{gap:9px;}.ra-hero{padding:10px;gap:10px;}.ra-total{width:70px;}.ra-total>strong{font-size:24px;}.ra-total small{font-size:12px;}.ra-total>span{font-size:9px;}.ra-hero p{font-size:11px;}.ra-hero h3{font-size:20px;}.ra-next-grid{grid-template-columns:1fr;}.ra-next-item{padding:6px 9px;}.ra-next-item .ra-medal{width:32px;}.ra-grid{grid-template-columns:1fr;}.ra-medal{width:54px;}.ra-achievement{min-height:0;}.ra-heading h3{font-size:16px;}.ra-heading button{font-size:10px;}.ra-tracks button{font-size:11px;}.ra-tracks button,.ra-filters button{min-height:40px;}.ra-hall .ra-reward button{min-height:40px;}}
+@media(max-height:500px){.royal-player-profile .rp-tabs{grid-template-columns:repeat(5,minmax(0,1fr));}.ra-hero{padding-block:8px;}}
