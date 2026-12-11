@@ -94,6 +94,12 @@ import { GAME_ASSETS } from './utils/visualAssets';
 import { ParticleCanvas } from './components/ParticleCanvas';
 import { VictoryCelebrationCanvas } from './components/VictoryCelebrationCanvas';
 import { BingoCard } from './components/BingoCard';
+import { RoyalEmblem } from './components/RoyalEmblem';
+import royalHall from './assets/royal-lobby/hall.webp';
+import royalCrest from './assets/royal-lobby/crest.svg';
+import './royal-lobby.css';
+import './royal-ui02.css';
+import { RoyalClanEmblem } from './components/RoyalClanEmblem';
 import { BingoBall3D } from './components/BingoBall3D';
 import { NextBallLinearBar, NextBallProgressRing } from './components/NextBallCountdown';
 import { RivalPanel } from './components/RivalPanel';
@@ -259,6 +265,7 @@ export default function App() {
 
   // Refs
   const wsRef = useRef<WebSocket | null>(null);
+  const pvpConnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextIdRef = useRef<number>(1);
   const deckIndexRef = useRef<number>(0);
   const rivalClaimedIdsRef = useRef<Set<string>>(new Set());
@@ -1015,14 +1022,30 @@ export default function App() {
 
   // Close WebSocket cleanly helper
   const closeSocket = useCallback(() => {
-    if (wsRef.current) {
-      try {
-        wsRef.current.send(JSON.stringify({ type: 'leave_queue' }));
-        wsRef.current.close();
-      } catch {
-        // ignore
+    if (pvpConnectTimeoutRef.current !== null) {
+      clearTimeout(pvpConnectTimeoutRef.current);
+      pvpConnectTimeoutRef.current = null;
+    }
+    const ws = wsRef.current;
+    wsRef.current = null;
+    if (!ws) return;
+
+    // Intentional cancellation must not trigger the reconnect/error path.
+    ws.onopen = null;
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    try {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'leave_queue' }));
       }
-      wsRef.current = null;
+    } catch {
+      // Closing the transport must still happen if sending fails.
+    }
+    try {
+      ws.close();
+    } catch {
+      // The socket may already have closed.
     }
   }, []);
 
@@ -1035,30 +1058,77 @@ export default function App() {
     (action: { type: 'create_room' | 'join_room' | 'quick_pvp'; roomCode?: string }) => {
       closeSocket();
       setPvpError('');
+      setPvpRoomCode(null);
+      setPvpStatusMsg('Conectando con el servidor de justas...');
+      setPhase('PVP_WAITING');
 
+      const returnToLobby = (message: string) => {
+        closeSocket();
+        setPvpError(message);
+        setPvpRoomCode(null);
+        setPvpStatusMsg('');
+        setIsPvpMatch(false);
+        setPhase('LOBBY');
+        showToast(message);
+      };
+      const unavailable = 'No se pudo conectar al servidor PvP. Puedes jugar contra IA.';
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      } catch {
+        returnToLobby(unavailable);
+        return;
+      }
       wsRef.current = ws;
+      let matchStarted = false;
+
+      const connectionFailed = () => {
+        if (wsRef.current !== ws) return;
+        if (matchStarted) matchEndedRef.current = true;
+        returnToLobby(matchStarted
+          ? 'Conexión perdida. La justa se ha cancelado sin resultado.'
+          : unavailable);
+      };
+
+      // Bound the handshake, including servers that open a socket but never reply.
+      pvpConnectTimeoutRef.current = setTimeout(connectionFailed, 10000);
 
       ws.onopen = () => {
-        ws.send(
-          JSON.stringify({
-            ...action,
-            arenaMode,
-            clientId: profile.clientId,
-            name: profile.name,
-            avatarId: profile.avatarId,
-            trophies: profile.trophies,
-          })
-        );
+        if (wsRef.current !== ws) return;
+        try {
+          ws.send(
+            JSON.stringify({
+              ...action,
+              arenaMode,
+              clientId: profile.clientId,
+              name: profile.name,
+              avatarId: profile.avatarId,
+              trophies: profile.trophies,
+            })
+          );
+        } catch {
+          connectionFailed();
+        }
       };
 
       ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
         let msg: Record<string, unknown>;
         try {
           msg = JSON.parse(event.data);
         } catch {
           return;
+        }
+        if (!msg || typeof msg !== 'object') return;
+        if (
+          msg.type === 'room_created' || msg.type === 'queue_waiting' ||
+          msg.type === 'room_error' || msg.type === 'match_start'
+        ) {
+          if (pvpConnectTimeoutRef.current !== null) {
+            clearTimeout(pvpConnectTimeoutRef.current);
+            pvpConnectTimeoutRef.current = null;
+          }
         }
 
         if (msg.type === 'room_created') {
@@ -1070,10 +1140,9 @@ export default function App() {
           setPvpStatusMsg('Buscando jugador real en esta arena...');
           setPhase('PVP_WAITING');
         } else if (msg.type === 'room_error') {
-          setPvpError(String(msg.message || 'No se pudo entrar a la sala'));
-          setPhase('LOBBY');
-          closeSocket();
+          returnToLobby(String(msg.message || 'No se pudo entrar a la sala'));
         } else if (msg.type === 'match_start') {
+          matchStarted = true;
           const mode = (msg.arenaMode as ArenaMode) || arenaMode;
           setArenaMode(mode);
           setActiveBoss(null);
@@ -1226,6 +1295,10 @@ export default function App() {
           }
           closeSocket();
         } else if (msg.type === 'opponent_left') {
+          if (!matchStarted) {
+            returnToLobby('El rival abandonó antes de empezar. Puedes iniciar otra justa.');
+            return;
+          }
           const snap = latestMatchRef.current;
           if (!matchEndedRef.current && snap.rival) {
             showToast('El rival abandonó la sala · ¡Victoria automática!');
@@ -1243,9 +1316,8 @@ export default function App() {
         }
       };
 
-      ws.onerror = () => {
-        setPvpError('Error de conexión en vivo. Puedes jugar contra Bot IA.');
-      };
+      ws.onerror = connectionFailed;
+      ws.onclose = connectionFailed;
     },
     [
       applyIncomingAttackToPlayer,
@@ -2422,7 +2494,7 @@ export default function App() {
     ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
+    <div onErrorCapture={(event) => { const target = event.target; if (target instanceof HTMLImageElement && (target.alt === '' || target.getAttribute('aria-hidden') === 'true' || target.closest('[aria-hidden="true"]'))) target.dataset.royalImageFailed = 'true'; }} onLoadCapture={(event) => { if (event.target instanceof HTMLImageElement) delete event.target.dataset.royalImageFailed; }} data-royal-stage={phase} data-royal-lobby-active={phase === 'LOBBY' ? 'true' : undefined} className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
       {showSplash && (
         <SplashScreen
           onEnter={handleEnterFromSplash}
@@ -2434,12 +2506,12 @@ export default function App() {
       {/* Medieval Torchlit Colosseum Backdrop + Warm Obsidian Scrim */}
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
-          src={GAME_ASSETS.arenaBackdrop}
+          src={phase === 'LOBBY' ? royalHall : GAME_ASSETS.arenaBackdrop}
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-55"
+          className="royal-hall-image w-full h-full object-cover object-center opacity-55"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#09070B]/78 via-[#0C0A0F]/68 to-[#08060A]/90" />
+        <div className="royal-hall-scrim absolute inset-0 bg-gradient-to-b from-[#09070B]/78 via-[#0C0A0F]/68 to-[#08060A]/90" />
       </div>
 
       <VictoryCelebrationCanvas
@@ -2476,7 +2548,7 @@ export default function App() {
             </span>
           </button>
 
-          <nav className="flex items-center gap-1 sm:gap-2.5 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
+          <nav aria-label="Navegacion del reino" className="flex items-center gap-1 sm:gap-2.5 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
             <button
               type="button"
               onClick={() => setShowLeaderboard(true)}
@@ -2599,11 +2671,11 @@ export default function App() {
       >
         {/* ================= LOBBY ================= */}
         {phase === 'LOBBY' && (
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div data-royal-lobby className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left / Main Arena + Modes + Grimoire Draft */}
-            <section className="lg:col-span-7 flex flex-col gap-5">
+            <section className="royal-main-column lg:col-span-7 flex flex-col gap-5">
               {/* Arena Mode Selector & Launch */}
-              <div className="rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
+              <div className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
@@ -2614,10 +2686,10 @@ export default function App() {
                         Duelo de acero, hechizos y Bingo rúnico.
                       </h1>
                     </div>
-                    <div className="hidden sm:block p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.38)] shrink-0">
+                    <div className="royal-hero-crest hidden sm:block p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.38)] shrink-0">
                       <div className="w-20 h-20 rounded-[14px] overflow-hidden bg-[#0A080C]">
                         <img
-                          src={GAME_ASSETS.championTrophy}
+                          src={royalCrest}
                           alt="Blasón del Campeón"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
@@ -2627,7 +2699,7 @@ export default function App() {
                   </div>
 
                   {/* 3D Enchanted Runic Orb Tray */}
-                  <div className="mt-4 rounded-2xl bg-[#09070B] border border-amber-400/25 px-4 py-3 shadow-[inset_0_4px_12px_rgba(0,0,0,0.88)] flex items-center justify-between gap-2 overflow-x-auto">
+                  <div className="royal-orb-tray mt-4 rounded-2xl bg-[#09070B] border border-amber-400/25 px-4 py-3 shadow-[inset_0_4px_12px_rgba(0,0,0,0.88)] flex items-center justify-between gap-2 overflow-x-auto">
                     <div className="flex items-center gap-3 sm:gap-4 mx-auto sm:mx-0">
                       <BingoBall3D letter="B" number={7} size="md" />
                       <BingoBall3D letter="I" number={24} size="md" />
@@ -2641,7 +2713,7 @@ export default function App() {
                   </div>
 
                   {/* 3 Medieval Arenas as Sculpted War Plaques */}
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="royal-arena-grid mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {(Object.keys(ARENA_MODES) as ArenaMode[]).map((modeKey) => {
                       const m = ARENA_MODES[modeKey];
                       const selected = arenaMode === modeKey;
@@ -2650,13 +2722,16 @@ export default function App() {
                           key={modeKey}
                           type="button"
                           onClick={() => setArenaMode(modeKey)}
+                          data-royal-arena={modeKey}
+                          aria-pressed={selected}
                           className={`rounded-2xl p-3.5 text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 ${
                             selected
                               ? 'bg-gradient-to-b from-amber-400/25 via-amber-700/20 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_8px_22px_rgba(217,119,6,0.28),inset_0_1px_2px_rgba(255,235,190,0.28)]'
                               : 'bg-gradient-to-b from-[#251D29] to-[#140F17] border border-amber-400/15 border-b-[#070509] text-stone-300 hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="royal-arena-art" aria-hidden="true" />
+                          <div className="royal-arena-title flex items-center justify-between gap-2">
                             <span className="font-display font-extrabold text-sm text-[#FAF3E0]">
                               {m.name}
                             </span>
@@ -2691,6 +2766,8 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleSelectCardCount(1)}
+                        data-royal-count="1"
+                        aria-pressed={cardCount === 1}
                         className={`rounded-xl px-3.5 py-2.5 text-left border-b-[3px] transition-all active:translate-y-[1px] ${
                           cardCount === 1
                             ? 'bg-gradient-to-b from-amber-400/25 to-[#1B1316] border border-amber-300 border-b-amber-800 text-[#FAF3E0] shadow'
@@ -2708,6 +2785,8 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleSelectCardCount(2)}
+                        data-royal-count="2"
+                        aria-pressed={cardCount === 2}
                         className={`rounded-xl px-3.5 py-2.5 text-left border-b-[3px] transition-all active:translate-y-[1px] ${
                           cardCount === 2
                             ? 'bg-gradient-to-b from-amber-400/25 to-[#1B1316] border border-amber-300 border-b-amber-800 text-[#FAF3E0] shadow'
@@ -2783,6 +2862,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={startBotBattle}
+                        data-royal-launch="duel"
                         className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(217,119,6,0.35)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Play className="w-4 h-4 fill-stone-950" />
@@ -2792,6 +2872,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowCampaignModal(true)}
+                        data-royal-launch="campaign"
                         className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-rose-400 via-rose-600 to-red-900 hover:from-rose-300 hover:to-red-800 border-b-[5px] border-red-950 text-[#FFF8EB] font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.35),0_10px_24px_rgba(225,29,72,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Crown className="w-4 h-4 text-amber-200" />
@@ -2801,6 +2882,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => connectPvpSocket({ type: 'quick_pvp' })}
+                        data-royal-launch="pvp"
                         className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-b-[5px] border-teal-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(16,185,129,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Swords className="w-4 h-4" />
@@ -2812,7 +2894,7 @@ export default function App() {
               </div>
 
               {/* 8-Skill Grimoire Draft */}
-              <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
                   <div className="flex items-center justify-between gap-2 mb-3.5">
                     <div>
@@ -2836,6 +2918,8 @@ export default function App() {
                           key={skill.id}
                           type="button"
                           onClick={() => toggleLoadoutSkill(skill.id)}
+                          data-royal-spell
+                          aria-pressed={equipped}
                           className={`rounded-2xl p-3 text-left transition-all flex flex-col justify-between gap-2 border-b-4 active:translate-y-[2px] active:border-b-2 ${
                             equipped
                               ? 'bg-gradient-to-b from-amber-400/25 via-amber-700/20 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_6px_16px_rgba(217,119,6,0.25),inset_0_1px_2px_rgba(255,235,190,0.25)]'
@@ -2866,7 +2950,7 @@ export default function App() {
               </div>
 
               {/* Passive Mythic Relics Showcase, Equip & Forge Upgrade */}
-              <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
@@ -3012,15 +3096,15 @@ export default function App() {
             </section>
 
             {/* Right Column: Champion Profile, Private Citadel Room & Shortcuts */}
-            <aside className="lg:col-span-5 flex flex-col gap-5">
+            <aside className="royal-side-column lg:col-span-5 flex flex-col gap-5">
               {/* Champion Plaque */}
-              <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-4">
                   <div className="flex items-center gap-3.5">
                     <div
-                      className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_6px_14px_rgba(0,0,0,0.65)] flex items-center justify-center text-2xl shrink-0`}
+                      className={`royal-profile-emblem w-14 h-14 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_6px_14px_rgba(0,0,0,0.65)] flex items-center justify-center text-2xl shrink-0`}
                     >
-                      {selectedAvatar.symbol}
+                      <RoyalEmblem id={selectedAvatar.id} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <label
@@ -3051,18 +3135,20 @@ export default function App() {
                           updateProfile((prev) => ({ ...prev, avatarId: av.id }))
                         }
                         aria-label={`Elegir emblema ${av.label}`}
+                        aria-pressed={profile.avatarId === av.id}
+                        data-royal-emblem
                         className={`flex-1 py-2 rounded-xl border-b-[3px] text-lg transition-all active:translate-y-[1px] ${
                           profile.avatarId === av.id
                             ? 'bg-gradient-to-b from-amber-400/30 to-amber-700/25 border border-amber-300 border-b-amber-700 shadow-[0_4px_12px_rgba(217,119,6,0.28)]'
                             : 'bg-[#100C13] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/40'
                         }`}
                       >
-                        {av.symbol}
+                        <RoyalEmblem id={av.id} />
                       </button>
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-amber-400/15">
+                  <div className="royal-stats grid grid-cols-3 gap-2.5 pt-2 border-t border-amber-400/15">
                     <div className="rounded-xl bg-[#09070B] border border-amber-400/15 p-3 shadow-[inset_0_3px_8px_rgba(0,0,0,0.8)]">
                       <div className="text-[11px] text-stone-400">Nobleza · Coronas</div>
                       <div className={`font-display font-extrabold text-sm ${nobilityRank.color}`}>
@@ -3130,7 +3216,7 @@ export default function App() {
               </div>
 
               {/* Private PvP Citadel Room Box */}
-              <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
+              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-emerald-400/55 via-stone-600/40 to-stone-950 shadow-[0_16px_34px_rgba(0,0,0,0.72)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-emerald-300 to-teal-700 border-b-2 border-teal-950 flex items-center justify-center shadow">
@@ -3206,7 +3292,7 @@ export default function App() {
                               : 'bg-[#09070B] border-amber-400/25'
                           }`}
                         >
-                          {emblem ? emblem.symbol : <Shield className="w-5 h-5 text-amber-300" />}
+                          {emblem ? <RoyalClanEmblem id={emblem.id} /> : <Shield className="w-5 h-5 text-amber-300" />}
                         </div>
                         <div className="min-w-0">
                           <div className="font-display font-black text-sm text-[#FAF3E0] truncate group-hover:text-amber-200 transition-colors">
@@ -3329,9 +3415,10 @@ export default function App() {
 
         {/* ================= PVP WAITING ROOM ================= */}
         {phase === 'PVP_WAITING' && (
-          <div className="flex-1 flex items-center justify-center py-10">
-            <div className="w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-emerald-300/65 via-amber-500/40 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+          <div data-royal-view="waiting" className="flex-1 flex items-center justify-center py-10">
+            <div className="royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-emerald-300/65 via-amber-500/40 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
               <div className="rounded-[23px] bg-gradient-to-b from-[#231B26] via-[#16121A] to-[#0D0A10] p-7 text-center shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
+                <div className="royal-stage-crest" aria-hidden="true"><RoyalEmblem id="gem" /></div>
                 <div className="text-xs font-display font-extrabold text-emerald-300 mb-1">
                   {activeArena.name} · Justa en Vivo
                 </div>
@@ -3391,8 +3478,8 @@ export default function App() {
 
         {/* ================= MATCHMAKING (BOT) ================= */}
         {phase === 'MATCHMAKING' && rival && (
-          <div className="flex-1 flex items-center justify-center py-10">
-            <div className="w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+          <div data-royal-view="matchmaking" className="flex-1 flex items-center justify-center py-10">
+            <div className="royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
               <div className="rounded-[23px] bg-gradient-to-b from-[#231B26] via-[#16121A] to-[#0D0A10] p-8 text-center shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
                 <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-2">
                   {activeArena.name}
@@ -3404,9 +3491,9 @@ export default function App() {
                 <div className="rounded-2xl bg-[#09070B] border border-amber-400/20 p-5 mb-6 shadow-[inset_0_4px_12px_rgba(0,0,0,0.88)] flex items-center justify-center gap-6">
                   <div className="flex flex-col items-center gap-2">
                     <div
-                      className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
+                      className={`royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
                     >
-                      {selectedAvatar.symbol}
+                      <RoyalEmblem id={selectedAvatar.id} />
                     </div>
                     <div className="font-display font-bold text-sm text-[#FAF3E0]">
                       {profile.name || 'Tú'}
@@ -3422,19 +3509,14 @@ export default function App() {
 
                   <div className="flex flex-col items-center gap-2">
                     <div
-                      className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${
+                      className={`royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${
                         (
                           AVATARS.find((a) => a.id === rival.profile.avatarId) ||
                           AVATARS[0]
                         ).bg
                       } border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
                     >
-                      {
-                        (
-                          AVATARS.find((a) => a.id === rival.profile.avatarId) ||
-                          AVATARS[0]
-                        ).symbol
-                      }
+                      <RoyalEmblem id={rival.profile.avatarId} />
                     </div>
                     <div className="font-display font-bold text-sm text-[#FAF3E0]">
                       {rival.profile.name}
@@ -3455,9 +3537,9 @@ export default function App() {
 
         {/* ================= PLAYING ARENA ================= */}
         {phase === 'PLAYING' && rival && (
-          <div className="flex-1 flex flex-col gap-1.5 sm:gap-2">
+          <div data-royal-view="battle" className="flex-1 flex flex-col gap-1.5 sm:gap-2">
             {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
-            <div className="rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
+            <div className="royal-stage-panel royal-hud rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
               <div className="rounded-[14px] sm:rounded-[18px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0">
                   <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2 sm:px-3 py-0.5 sm:py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
@@ -3542,7 +3624,10 @@ export default function App() {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <div
-                    className={`flex items-center gap-1.5 font-mono-tabular font-black text-sm sm:text-lg px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
+                    data-royal-urgent={timeLeftSec <= 15}
+                    role="timer"
+                    aria-label="Tiempo restante"
+                    className={`royal-timer flex items-center gap-1.5 font-mono-tabular font-black text-sm sm:text-lg px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
                       timeLeftSec <= 15
                         ? 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.35)]'
                         : 'bg-[#09070B] border-amber-400/20 text-[#FAF3E0]'
@@ -3570,7 +3655,7 @@ export default function App() {
             {/* Main 3-Column Responsive Arena:
                 On Mobile (<lg): Center Play Stack (Balls ABOVE Card -> Card -> Bingo CTA) FIRST, then Mana/Spells, then Rival.
                 On Desktop (lg+): Left (Mana/Spells), Center (Balls ALWAYS directly above Card -> Card(s) -> Bingo CTA), Right (Rival + Claimed). */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
+            <div className="royal-battle-grid grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
               {/* CENTER PLAY STACK (order-1 on mobile, center on desktop) */}
               <div
                 className={`${
@@ -3579,7 +3664,7 @@ export default function App() {
               >
                 {/* 3D Bronze & Crimson Velvet Orb Hopper — ALWAYS directly above the Bingo Card */}
                 <div
-                  className={`rounded-[18px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-2xl w-full mx-auto ${
+                  className={`royal-stage-panel royal-hopper rounded-[18px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-2xl w-full mx-auto ${
                     playerCards.length === 1
                       ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
                       : ''
@@ -3623,7 +3708,7 @@ export default function App() {
                           </div>
                           {currentBall.isCursed && (
                             <img
-                              src={GAME_ASSETS.fxCursedEmber}
+                              src={GAME_ASSETS.fxCursedEmber} data-royal-fx="curse"
                               alt=""
                               referrerPolicy="no-referrer"
                               aria-hidden="true"
@@ -3666,7 +3751,7 @@ export default function App() {
                     </div>
 
                     {/* Recessed 3D Conveyor Slot + 1-75 Quick History Trigger */}
-                    <div className="rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-1.5 py-1.5 sm:px-2 sm:py-1.5 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <div className="royal-history rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-1.5 py-1.5 sm:px-2 sm:py-1.5 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1 sm:gap-1.5 shrink-0">
                       {recentBalls.slice(0, 3).map((b) => (
                         <BingoBall3D
                           key={b.number}
@@ -3837,6 +3922,7 @@ export default function App() {
                   type="button"
                   disabled={unclaimedPatterns.length === 0}
                   onClick={handleClaimBingo}
+                  data-royal-claim
                   className={`w-full mx-auto ${
                     playerCards.length === 1
                       ? 'max-w-[min(100%,calc(100dvh-258px))] sm:max-w-[min(100%,calc(100dvh-305px))] lg:max-w-[clamp(300px,calc(100dvh-325px),440px)]'
@@ -3867,7 +3953,7 @@ export default function App() {
                 } order-2 lg:order-1 flex flex-col gap-3`}
               >
                 {/* Arcane Mana Bar & Equipped 3-Spell Loadout */}
-                <div className="rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
+                <div className="royal-stage-panel royal-mana-panel rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
                   <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-2.5 sm:p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-col gap-2.5 sm:gap-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-display font-extrabold text-[#FAF3E0] flex items-center gap-1.5">
@@ -3879,7 +3965,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="h-3 sm:h-3.5 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden">
+                    <div role="meter" aria-label="Mana runico" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.floor(energy)))} className="royal-mana-track h-3 sm:h-3.5 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 shadow-[0_0_10px_rgba(245,158,11,0.5)] transition-all duration-200"
                         style={{ width: `${Math.min(100, energy)}%` }}
@@ -3932,6 +4018,9 @@ export default function App() {
                             type="button"
                             disabled={!canAfford}
                             onClick={(e) => activatePowerUp(skillId, e)}
+                            data-royal-power={skillId}
+                            data-royal-category={meta.category}
+                            data-royal-casting={isCasting || isWildActive}
                             title={meta.shortDesc}
                             className={`relative p-2 sm:p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 overflow-hidden ${
                               isCasting
@@ -3986,7 +4075,7 @@ export default function App() {
                   />
                 </div>
 
-                <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-emerald-400/45 via-stone-600/40 to-stone-950 shadow-[0_12px_26px_rgba(0,0,0,0.68)]">
+                <div className="royal-stage-panel rounded-[22px] p-[2px] bg-gradient-to-b from-emerald-400/45 via-stone-600/40 to-stone-950 shadow-[0_12px_26px_rgba(0,0,0,0.68)]">
                   <div className="rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12)]">
                     <div className="font-display font-extrabold text-xs text-[#EDE4D3] mb-2">
                       Hazañas Cantadas ({claimedPatterns.length})
@@ -4021,8 +4110,8 @@ export default function App() {
 
         {/* ================= ROUND OVER ================= */}
         {phase === 'ROUND_OVER' && roundSummary && (
-          <div className="flex-1 flex items-center justify-center py-6">
-            <div className="w-full max-w-lg rounded-[28px] p-[3px] bg-gradient-to-b from-amber-300/80 via-amber-600/45 to-stone-950 shadow-[0_28px_64px_rgba(0,0,0,0.88)] animate-pop-in">
+          <div data-royal-view="results" data-royal-result={roundSummary.won ? 'win' : 'loss'} className="flex-1 flex items-center justify-center py-6">
+            <div className="royal-stage-panel w-full max-w-lg rounded-[28px] p-[3px] bg-gradient-to-b from-amber-300/80 via-amber-600/45 to-stone-950 shadow-[0_28px_64px_rgba(0,0,0,0.88)] animate-pop-in">
               <div className="rounded-[25px] bg-gradient-to-b from-[#261B29]/95 via-[#17121B]/95 to-[#0D0A10]/95 backdrop-blur-md p-6 sm:p-8 shadow-[inset_0_2px_4px_rgba(255,220,165,0.18)] text-center relative overflow-hidden">
                 {roundSummary.won && (
                   <>
@@ -4031,7 +4120,7 @@ export default function App() {
                       className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-amber-500/20 blur-3xl"
                     />
                     <img
-                      src={GAME_ASSETS.fxBingoExplosion}
+                      src={GAME_ASSETS.fxBingoExplosion} data-royal-fx="burst"
                       alt=""
                       referrerPolicy="no-referrer"
                       aria-hidden="true"
@@ -4039,10 +4128,10 @@ export default function App() {
                     />
                   </>
                 )}
-                <div className="w-20 h-20 mx-auto mb-3 p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.45)] relative z-10">
+                <div className="royal-results-crest w-20 h-20 mx-auto mb-3 p-[2px] rounded-2xl bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_10px_28px_rgba(217,119,6,0.45)] relative z-10">
                   <div className="w-full h-full rounded-[14px] overflow-hidden bg-[#09070B]">
                     <img
-                      src={GAME_ASSETS.championTrophy}
+                      src={royalCrest}
                       alt="Blasón de Victoria"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"

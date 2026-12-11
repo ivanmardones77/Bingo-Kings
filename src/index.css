@@ -289,3 +289,127 @@
     animation: none !important;
   }
 }
+
+/* KITT / BINGO KINGS - Royal Experience 01
+   Scoped enhancements: existing game state and artwork remain authoritative. */
+.royal-card {
+  isolation: isolate;
+  border: 1px solid #b78a47;
+  box-shadow: 0 16px 38px #000b, 0 0 0 1px #2b1a0d, inset 0 1px 0 #fff2c180;
+}
+.royal-card-frame {
+  background: linear-gradient(160deg, #29232b, #101522 62%, #140f18);
+}
+.royal-frame-art { opacity: .58; }
+.royal-card-scrim {
+  background: radial-gradient(ellipse at 50% 30%, #10182b40, #090b13b8 72%), linear-gradient(180deg, #16101c1a, #090811b3);
+}
+.royal-card-frame::before,
+.royal-card-frame::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  z-index: 20;
+  pointer-events: none;
+  border-color: #e4bb77;
+  border-style: solid;
+}
+.royal-card-frame::before { top: 4px; left: 4px; border-width: 1px 0 0 1px; border-radius: 9px 0 0 0; }
+.royal-card-frame::after { bottom: 4px; right: 4px; border-width: 0 1px 1px 0; border-radius: 0 0 9px 0; }
+.royal-card-status {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; gap: 7px;
+  min-width: 0; padding: 3px 4px 5px;
+  color: #ead9b5;
+  font-size: 10px; font-weight: 800;
+  line-height: 1.15;
+}
+.royal-card-status > .royal-card-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.royal-card-progress { display: flex; flex: 1 1 52px; align-items: center; gap: 5px; min-width: 48px; }
+.royal-card-progress-track { flex: 1; height: 4px; min-width: 10px; overflow: hidden; border-radius: 4px; background: #070a13; box-shadow: 0 0 0 1px #c19a5c50; }
+.royal-card-progress-fill { height: 100%; background: linear-gradient(90deg, #bb813d, #f8d797); border-radius: inherit; transition: width 180ms ease-out; }
+.royal-card-progress-value { font-variant-numeric: tabular-nums; white-space: nowrap; color: #f7deaa; }
+.royal-near-label { flex: 0 0 auto; padding: 3px 5px; border-radius: 5px; color: #ffe8ad; background: #33220d; border: 1px solid #bc8846; white-space: nowrap; font-size: 9px; }
+.royal-column { border-top-color: #ffe2a8b3; letter-spacing: .12em; }
+.royal-column::after { content: ''; position: absolute; inset: 2px; border: 1px solid #ffffff22; border-radius: inherit; pointer-events: none; }
+.royal-grid-bed { border-color: #957040; background: #090c15e8; }
+.royal-tile {
+  min-width: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+  border-top: 1px solid #d5b87d66;
+  border-left: 1px solid #a48b5e55;
+  border-right: 1px solid #a48b5e55;
+}
+.royal-tile[data-royal-state='idle'] {
+  background: linear-gradient(155deg, #35455c 0%, #1c2b43 34%, #121c30 72%, #0c1525 100%);
+  border-bottom-color: #070d1a;
+}
+.royal-tile[data-royal-state='assist'] { border-top-color: #9de0ff; }
+.royal-tile[data-royal-state='near'],
+.royal-tile[data-royal-state='treasure'],
+.royal-tile[data-royal-state='wild'] { border-top-color: #f6d48f; }
+.royal-tile[data-royal-state='skill'],
+.royal-tile[data-royal-state='winning'] { border-top-color: #b7ffe0; }
+.royal-enamel-art { opacity: .26; }
+.royal-tile::after {
+  content: '';
+  position: absolute; inset: 2px; border-radius: inherit;
+  border: 1px solid #e8d5b31f;
+  pointer-events: none; z-index: 1;
+}
+.royal-tile:focus-visible { outline: 2px solid #fff0bc !important; outline-offset: -3px; }
+.royal-tile:active:not(:disabled) { filter: brightness(1.12); }
+.royal-tile-number {
+  color: #fffaf0;
+  font-size: clamp(1.12rem, 5.8vw, 1.65rem);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px #03050a, 0 2px 4px #000b;
+  line-height: 1;
+}
+.royal-card[data-royal-compact='true'] .royal-tile-number { font-size: clamp(1rem, 5.1vw, 1.38rem); }
+.royal-daub-gem { box-shadow: inset 0 0 0 2px #100b2140, inset 0 1px 5px #fff7, inset -3px -6px 9px #0007, 0 3px 6px #000b; }
+.royal-daub-gem::after { content: ''; position: absolute; inset: 3px; border: 1px solid #fff6; border-radius: 50%; pointer-events: none; }
+.royal-daub-number { font-size: clamp(1rem, 4.9vw, 1.4rem); line-height: 1; }
+.royal-orb { isolation: isolate; }
+.royal-orb-shell {
+  border-width: 1px;
+  border-color: #f0cd8b;
+  box-shadow: inset 0 0 0 2px #24140980, inset 2px 3px 8px #fff7, inset -4px -6px 10px #0009, 0 5px 9px #0009;
+}
+.royal-orb-shell::before { content: ''; position: absolute; inset: 3px; border: 1px solid #ffedc84d; border-radius: 50%; pointer-events: none; }
+.royal-orb-medallion { background: linear-gradient(145deg, #fffdf5, #f4e3ba 56%, #bb955d); border: 1px solid #987038; box-shadow: 0 0 0 1px #ffda8b, 0 2px 5px #000a, inset 0 1px 1px #fff; }
+.royal-orb[data-royal-cursed='true'] .royal-orb-shell { border-color: #ff8da5; }
+.royal-orb[data-royal-cursed='true'] .royal-orb-medallion { background: linear-gradient(145deg, #fff1f4, #ffbcc9 60%, #d27793); border-color: #ae345a; box-shadow: 0 0 0 1px #ff8da5, 0 2px 5px #000a; }
+.royal-orb-number { line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.royal-orb[data-royal-active='true']::before {
+  content: ''; position: absolute; inset: -4px;
+  border: 1px solid #ffe6ad; border-radius: 50%; pointer-events: none;
+  animation: royal-orb-arrival .46s cubic-bezier(.15,.7,.25,1) both;
+}
+.royal-orb[data-royal-active='true'][data-royal-cursed='true']::before { border-color: #ffa1b4; }
+@keyframes royal-orb-arrival { 0% { opacity: .8; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.32); } }
+.royal-clock-fill { transform-origin: left center; }
+.royal-clock-track { background: #090c15; border-color: #8d6a3e80; }
+.royal-clock-ring { overflow: visible; }
+@media (max-width: 380px) {
+  .royal-card-status { gap: 5px; padding-left: 2px; padding-right: 2px; font-size: 9px; }
+  .royal-near-label { font-size: 8px; padding-inline: 3px; }
+  .royal-orb[data-royal-size='sm'] .royal-orb-shell { width: 31px; height: 31px; }
+  .royal-orb[data-royal-size='sm'] .royal-orb-medallion { width: 21px; height: 21px; }
+}
+/* The original height-based board max-width becomes too narrow in landscape.
+   Prefer an accessible board with scrolling rather than a tiny play surface. */
+@media (max-height: 520px) and (max-width: 1023px) {
+  [data-bingo-board], [data-bingo-board] + button { max-width: min(100%, 330px) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .royal-card-progress-fill { transition: none; }
+  .royal-card .animate-pulse, .royal-orb[data-royal-active='true']::before { animation: none !important; }
+  .royal-orb[data-royal-active='true']::before { display: none; }
+}
+.royal-card[data-royal-frame-state='wild'] { border-color: #ffe4a0; box-shadow: 0 0 24px #fbbf2455, 0 16px 38px #000b; }
+.royal-card[data-royal-frame-state='shield'] { border-color: #b7eeff; box-shadow: 0 0 24px #38bdf855, 0 16px 38px #000b; }
+.royal-card[data-royal-frame-state='golden'] { border-color: #ffe4a0; }

@@ -1,3 +1,4 @@
+import { RoyalEmblem } from './RoyalEmblem';
 import { Snowflake, AlertTriangle, Trophy, Droplets, Shield, MessageSquare } from 'lucide-react';
 import { RivalState } from '../types/game';
 import { AVATARS, BATTLE_EMOTES } from '../utils/bingoEngine';
@@ -59,7 +60,7 @@ export function RivalPanel({
     : 'from-transparent via-indigo-300/40 to-transparent';
 
   return (
-    <div className={`relative rounded-[22px] p-[2px] transition-colors overflow-hidden ${frameClass}`}>
+    <div data-royal-rival-state={isShieldImpact ? 'impact' : isShielded ? 'shield' : isFrozen ? 'ice' : isInked ? 'ink' : 'normal'} className={`royal-rival relative rounded-[22px] p-[2px] transition-colors overflow-hidden ${frameClass}`}>
       <div className="relative rounded-[20px] bg-gradient-to-b from-[#251721]/95 via-[#171119]/95 to-[#0D0A10]/95 p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,180,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)] flex flex-col gap-3 overflow-hidden">
         {/* Status Aura Flash Sweep Overlay */}
         {(isShielded || isFrozen || isInked || isShieldImpact) && (
@@ -122,7 +123,7 @@ export function RivalPanel({
             <div
               className={`relative w-11 h-11 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-300/50 shadow-[inset_0_2px_3px_rgba(255,255,255,0.4),0_4px_10px_rgba(0,0,0,0.55)] flex items-center justify-center text-lg shrink-0`}
             >
-              {avatar.symbol}
+              <RoyalEmblem id={avatar.id} />
               {isShielded && (
                 <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-cyan-400 text-stone-950 border border-white/70 flex items-center justify-center shadow animate-pulse">
                   <Shield className="w-3 h-3" />
@@ -207,7 +208,7 @@ export function RivalPanel({
         </div>
 
         {/* Mini Obsidian Enemy Tablet */}
-        <div className="relative z-10 rounded-xl bg-[#09070B] p-2 border border-amber-400/20 shadow-[inset_0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden">
+        <div className="royal-rival-board relative z-10 rounded-xl bg-[#09070B] p-2 border border-amber-400/20 shadow-[inset_0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden">
           <div className="grid grid-cols-5 gap-1">
             {rival.card.map((row, r) =>
               row.map((cell, c) => (
@@ -245,7 +246,7 @@ export function RivalPanel({
           {!isShielded && isFrozen && (
             <div className="absolute inset-0 rounded-xl bg-cyan-950/75 border-2 border-cyan-400/90 flex flex-col items-center justify-center gap-1 overflow-hidden">
               <img
-                src={GAME_ASSETS.fxFreezeFrost}
+                src={GAME_ASSETS.fxFreezeFrost} data-royal-fx="frost"
                 alt=""
                 referrerPolicy="no-referrer"
                 aria-hidden="true"
@@ -261,7 +262,7 @@ export function RivalPanel({
           {!isShielded && !isFrozen && isInked && (
             <div className="absolute inset-0 rounded-xl bg-[#120E1D]/85 border-2 border-indigo-400/90 flex flex-col items-center justify-center gap-1 overflow-hidden">
               <img
-                src={GAME_ASSETS.fxInkSplatter}
+                src={GAME_ASSETS.fxInkSplatter} data-royal-fx="ink"
                 alt=""
                 referrerPolicy="no-referrer"
                 aria-hidden="true"

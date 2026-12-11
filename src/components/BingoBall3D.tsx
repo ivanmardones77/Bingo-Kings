@@ -55,7 +55,10 @@ export function BingoBall3D({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center shrink-0 select-none ${
+      data-royal-size={size}
+      data-royal-active={animateDrop}
+      data-royal-cursed={isCursed}
+      className={`royal-orb relative inline-flex items-center justify-center shrink-0 select-none ${
         animateDrop ? 'animate-ball-drop-3d' : ''
       }`}
     >
@@ -68,7 +71,7 @@ export function BingoBall3D({
       {/* 3D Enchanted Crystal Orb with Forged Bronze Rim */}
       <div
         style={{ background: bg }}
-        className={`relative rounded-full flex items-center justify-center shadow-[inset_-4px_-6px_12px_rgba(0,0,0,0.65),inset_3px_4px_10px_rgba(255,244,214,0.45),0_8px_20px_rgba(0,0,0,0.65)] border-2 ${
+        className={`royal-orb-shell relative rounded-full flex items-center justify-center shadow-[inset_-4px_-6px_12px_rgba(0,0,0,0.65),inset_3px_4px_10px_rgba(255,244,214,0.45),0_8px_20px_rgba(0,0,0,0.65)] border-2 ${
           isCursed ? 'border-rose-400/80 ring-2 ring-rose-500/35' : 'border-amber-300/65'
         } ${s.outer}`}
       >
@@ -86,7 +89,7 @@ export function BingoBall3D({
 
         {/* Recessed Parchment & Gold-Rimmed Numeral Medallion */}
         <div
-          className={`relative z-10 rounded-full flex flex-col items-center justify-center leading-none shadow-[inset_0_2px_4px_rgba(40,20,5,0.38),0_1px_3px_rgba(255,240,200,0.45)] border-2 ${
+          className={`royal-orb-medallion relative z-10 rounded-full flex flex-col items-center justify-center leading-none shadow-[inset_0_2px_4px_rgba(40,20,5,0.38),0_1px_3px_rgba(255,240,200,0.45)] border-2 ${
             isCursed
               ? 'bg-gradient-to-b from-rose-100 to-rose-300 border-rose-700/80 text-rose-950'
               : 'bg-gradient-to-b from-[#FFF9EA] to-[#DFC48C] border-[#9A742B] text-[#1D1206]'
@@ -98,7 +101,7 @@ export function BingoBall3D({
             {letter}
           </span>
           <span
-            className={`font-mono-tabular font-black tracking-tight -mt-0.5 ${s.number}`}
+            className={`royal-orb-number font-mono-tabular font-black tracking-tight -mt-0.5 ${s.number}`}
           >
             {number}
           </span>

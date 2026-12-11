@@ -1,3 +1,4 @@
+import { RoyalEmblem } from './RoyalEmblem';
 import { Check, Coins, Crown, Lock, Play, Swords, X, Zap } from 'lucide-react';
 import { CampaignBoss, PlayerProfile } from '../types/game';
 import { ARENA_MODES, AVATARS, CAMPAIGN_BOSSES } from '../utils/bingoEngine';
@@ -71,7 +72,7 @@ export function CampaignModal({
                     <div
                       className={`w-12 h-12 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-200/50 flex items-center justify-center text-2xl shrink-0 shadow`}
                     >
-                      {avatar.symbol}
+                      <RoyalEmblem id={avatar.id} />
                     </div>
                     <div className="min-w-0">
                       <div className="text-[11px] font-display font-bold text-amber-300">

@@ -1,3 +1,5 @@
+import { RoyalClanEmblem } from './RoyalClanEmblem';
+import { RoyalEmblem } from './RoyalEmblem';
 import React, { useMemo, useState } from 'react';
 import {
   X,
@@ -316,7 +318,7 @@ export function ClanModal({
                           <div
                             className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${emblem.bg} border-2 ${emblem.border} shadow-lg flex items-center justify-center text-3xl shrink-0`}
                           >
-                            {emblem.symbol}
+                            <RoyalClanEmblem id={emblem.id} />
                           </div>
                           <div className="min-w-0">
                             <div className="font-display text-lg sm:text-xl font-black text-[#FAF3E0] truncate">
@@ -457,7 +459,7 @@ export function ClanModal({
                                 <div
                                   className={`w-8 h-8 rounded-lg bg-gradient-to-br ${av.bg} flex items-center justify-center text-sm shrink-0`}
                                 >
-                                  {av.symbol}
+                                  <RoyalEmblem id={av.id} />
                                 </div>
                                 <div className="min-w-0">
                                   <div className="font-display font-bold text-xs text-[#FAF3E0] truncate">
@@ -609,7 +611,7 @@ export function ClanModal({
                             <div
                               className={`w-10 h-10 rounded-xl bg-gradient-to-br ${emblem.bg} border ${emblem.border} flex items-center justify-center text-lg shrink-0`}
                             >
-                              {emblem.symbol}
+                              <RoyalClanEmblem id={emblem.id} />
                             </div>
 
                             <div className="min-w-0">
@@ -713,7 +715,7 @@ export function ClanModal({
                               <div
                                 className={`w-11 h-11 rounded-xl bg-gradient-to-br ${emblem.bg} border ${emblem.border} flex items-center justify-center text-xl shrink-0`}
                               >
-                                {emblem.symbol}
+                                <RoyalClanEmblem id={emblem.id} />
                               </div>
                               <div className="min-w-0">
                                 <div className="font-display font-extrabold text-sm text-[#FAF3E0] truncate">
@@ -835,13 +837,14 @@ export function ClanModal({
                             type="button"
                             onClick={() => setNewEmblem(id)}
                             aria-label={em.label}
+                            aria-pressed={active}
                             className={`py-2 rounded-xl border text-base flex items-center justify-center transition-all ${
                               active
                                 ? 'bg-amber-400/25 border-amber-300 shadow'
                                 : 'bg-[#141018] border-white/10 hover:border-amber-400/40'
                             }`}
                           >
-                            {em.symbol}
+                            <RoyalClanEmblem id={id} />
                           </button>
                         );
                       })}

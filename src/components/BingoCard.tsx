@@ -87,11 +87,16 @@ export function BingoCard({
   const isLocked = Date.now() < lockedUntil;
   const isNearAnyBingo = (nearBingoCellKeys?.size || 0) > 0;
   const stampMeta = DAUB_STAMPS.find((s) => s.id === daubStamp) || DAUB_STAMPS[0];
+  const numberedCells = card.flat().filter((cell) => !cell.isFree);
+  const markedCount = numberedCells.filter((cell) => cell.marked).length;
+  const progressPercent = numberedCells.length ? 100 * markedCount / numberedCells.length : 0;
 
   return (
     /* Outer Forged Iron & Burnished Bronze Rim */
     <div
-      className={`relative rounded-[28px] p-[3px] transition-all overflow-hidden shadow-[0_24px_54px_rgba(0,0,0,0.85)] ${
+      data-royal-compact={compact}
+      data-royal-frame-state={wildMode ? 'wild' : shieldActive ? 'shield' : isGoldenHour ? 'golden' : 'normal'}
+      className={`royal-card relative rounded-[28px] p-[3px] transition-all overflow-hidden shadow-[0_24px_54px_rgba(0,0,0,0.85)] ${
         wildMode
           ? 'bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_0_36px_rgba(251,191,36,0.48)]'
           : shieldActive
@@ -102,26 +107,26 @@ export function BingoCard({
       }`}
     >
       {/* Inner Forged War-Tablet Frame */}
-      <div className="relative rounded-[25px] bg-[#141016] p-2 sm:p-3 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="royal-card-frame relative rounded-[25px] bg-[#141016] p-2 sm:p-3 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Nano Banana Pro Forged Iron & Bronze Filigree Frame */}
         <img
           src={GAME_ASSETS.bingoCardFrame}
           alt=""
           referrerPolicy="no-referrer"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-[1.03] opacity-95"
+          className="royal-frame-art pointer-events-none absolute inset-0 w-full h-full object-cover scale-[1.03] opacity-95"
         />
         {/* Measured contrast scrim over center bay */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0C090F]/45 via-[#0E0A12]/55 to-[#09070C]/68"
+          className="royal-card-scrim pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0C090F]/45 via-[#0E0A12]/55 to-[#09070C]/68"
         />
 
         {/* Dragonfire Arcane Explosion VFX Wave */}
         {bingoBurstKey > 0 && (
           <img
             key={bingoBurstKey}
-            src={GAME_ASSETS.fxBingoExplosion}
+            src={GAME_ASSETS.fxBingoExplosion} data-royal-fx="burst"
             alt=""
             referrerPolicy="no-referrer"
             aria-hidden="true"
@@ -129,22 +134,16 @@ export function BingoCard({
           />
         )}
 
-        {(cardLabel || isNearAnyBingo) && (
-          <div className="mb-1.5 flex items-center justify-between gap-2 relative z-10 px-0.5">
-            {cardLabel ? (
-              <span className="text-[11px] font-display font-black text-amber-200 tracking-wide drop-shadow">
-                {cardLabel}
-              </span>
-            ) : (
-              <span />
-            )}
-            {isNearAnyBingo && (
-              <span className="text-[10px] sm:text-[11px] font-display font-black text-amber-200 bg-amber-950/80 border border-amber-300/60 rounded-lg px-2 py-0.5 shadow-[0_0_12px_rgba(251,191,36,0.35)]">
-                ¡A 1 de Bingo!
-              </span>
-            )}
+        <div className="royal-card-status">
+          <span className="royal-card-label font-display">{cardLabel || 'Cartón real'}</span>
+          <div className="royal-card-progress" role="progressbar" aria-label="Runas marcadas" aria-valuemin={0} aria-valuemax={numberedCells.length || 24} aria-valuenow={markedCount}>
+            <div className="royal-card-progress-track" aria-hidden="true">
+              <div className="royal-card-progress-fill" style={{ width: `${progressPercent}%` }} />
+            </div>
+            <span className="royal-card-progress-value" aria-hidden="true">{markedCount}/{numberedCells.length}</span>
           </div>
-        )}
+          {isNearAnyBingo && <span className="royal-near-label font-display">¡A 1 de Bingo!</span>}
+        </div>
 
         {shieldActive && (
           <div className="mb-1.5 sm:mb-2 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold text-cyan-200 bg-[#0D0A10]/85 border border-cyan-400/60 rounded-xl py-1 px-3 relative z-10 shadow">
@@ -160,7 +159,7 @@ export function BingoCard({
             return (
               <div
                 key={letter}
-                className={`relative rounded-lg sm:rounded-xl transition-all duration-200 ${
+                className={`royal-column relative rounded-lg sm:rounded-xl transition-all duration-200 ${
                   compact ? 'py-0.5 sm:py-1 text-sm sm:text-base' : 'py-1 sm:py-1.5 text-base sm:text-xl'
                 } text-center font-display font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${
                   HEADER_3D_STYLE[letter]
@@ -185,7 +184,7 @@ export function BingoCard({
         </div>
 
         {/* Recessed Obsidian Iron Grid Bed */}
-        <div className="rounded-xl sm:rounded-2xl bg-[#0A080D]/90 p-1 sm:p-1.5 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
+        <div className="royal-grid-bed rounded-xl sm:rounded-2xl bg-[#0A080D]/90 p-1 sm:p-1.5 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
           <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
             {card.map((row, rIdx) =>
               row.map((cell, cIdx) => {
@@ -263,11 +262,19 @@ export function BingoCard({
                     : DAUBER_3D_GRADIENT[cell.letter];
 
                 const showEnamelTexture = !hasInk && !hasIce && !cell.isFree && !cell.marked;
+                // Match existing tactical precedence; no new assist information is exposed.
+                const royalState = hasInk ? 'ink' : hasIce ? 'ice'
+                  : cell.isFree ? (isUnclaimedWinning ? 'winning' : 'free')
+                  : cell.marked ? (isWinning || isUnclaimedWinning ? 'winning' : 'marked')
+                  : isCursedTarget ? 'cursed' : canWildTarget ? 'wild' : isSkillCell ? 'skill'
+                  : scanActive && isCalledUnmarked ? 'assist' : isNearBingoCell ? 'near'
+                  : isSoftAssist ? 'assist' : cell.isTreasure ? 'treasure' : 'idle';
 
                 return (
                   <button
                     key={domCellKey}
                     data-cell-key={domCellKey}
+                    data-royal-state={royalState}
                     type="button"
                     disabled={isLocked && !canWildTarget && !isSkillCell && !hasInk && !hasIce}
                     onClick={(e) => onCellClick(rIdx, cIdx, e, cardIndex)}
@@ -280,7 +287,7 @@ export function BingoCard({
                         ? 'Casilla Libre'
                         : `${cell.letter} ${cell.number}${cell.marked ? ' marcada' : cell.isTreasure ? ' tesoro bendecido' : isNearBingoCell ? ' a una casilla de Bingo' : ''}`
                     }
-                    className={`relative aspect-square ${
+                    className={`royal-tile relative aspect-square ${
                       compact ? 'min-h-[38px] rounded-lg text-base sm:text-lg' : 'min-h-[42px] rounded-lg sm:rounded-xl text-lg sm:text-xl'
                     } font-display font-extrabold flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 select-none overflow-hidden ${tileClass} ${
                       cell.wrongShake ? 'animate-shake !bg-rose-950 !text-rose-200 !ring-2 !ring-rose-400' : ''
@@ -288,7 +295,7 @@ export function BingoCard({
                   >
                     {cell.justMarked && !cell.isFree && (
                       <img
-                        src={GAME_ASSETS.fxRunicSparkle}
+                        src={GAME_ASSETS.fxRunicSparkle} data-royal-fx="spark"
                         alt=""
                         referrerPolicy="no-referrer"
                         aria-hidden="true"
@@ -302,7 +309,7 @@ export function BingoCard({
                         alt=""
                         referrerPolicy="no-referrer"
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-[1.24] opacity-95"
+                        className="royal-enamel-art pointer-events-none absolute inset-0 w-full h-full object-cover scale-[1.24] opacity-95"
                       />
                     )}
 
@@ -347,7 +354,7 @@ export function BingoCard({
                     {/* Ink Splatter Texture */}
                     {hasInk && (
                       <img
-                        src={GAME_ASSETS.fxInkSplatter}
+                        src={GAME_ASSETS.fxInkSplatter} data-royal-fx="ink"
                         alt=""
                         referrerPolicy="no-referrer"
                         aria-hidden="true"
@@ -358,7 +365,7 @@ export function BingoCard({
                     {/* Ice Frost Texture */}
                     {hasIce && (
                       <img
-                        src={GAME_ASSETS.fxFreezeFrost}
+                        src={GAME_ASSETS.fxFreezeFrost} data-royal-fx="frost"
                         alt=""
                         referrerPolicy="no-referrer"
                         aria-hidden="true"
@@ -369,7 +376,7 @@ export function BingoCard({
                     {/* Cursed Ember Aura Texture */}
                     {isCursedTarget && !hasInk && !hasIce && (
                       <img
-                        src={GAME_ASSETS.fxCursedEmber}
+                        src={GAME_ASSETS.fxCursedEmber} data-royal-fx="curse"
                         alt=""
                         referrerPolicy="no-referrer"
                         aria-hidden="true"
@@ -426,7 +433,7 @@ export function BingoCard({
                       /* 3D Glossy Dauber Gem Stamp */
                       <div
                         style={{ background: chipBg }}
-                        className={`relative z-10 w-[84%] h-[84%] rounded-full flex items-center justify-center shadow-[inset_-2px_-3px_6px_rgba(0,0,0,0.45),inset_2px_2px_4px_rgba(255,255,255,0.55),0_3px_8px_rgba(0,0,0,0.65)] border overflow-hidden ${
+                        className={`royal-daub-gem relative z-10 w-[84%] h-[84%] rounded-full flex items-center justify-center shadow-[inset_-2px_-3px_6px_rgba(0,0,0,0.45),inset_2px_2px_4px_rgba(255,255,255,0.55),0_3px_8px_rgba(0,0,0,0.65)] border overflow-hidden ${
                           isUnclaimedWinning
                             ? 'border-emerald-100 ring-2 ring-emerald-300 animate-pulse'
                             : isWinning
@@ -450,7 +457,7 @@ export function BingoCard({
                           </span>
                         )}
                         <span
-                          className={`relative z-10 font-mono-tabular font-black text-base sm:text-xl tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${
+                          className={`royal-daub-number relative z-10 font-mono-tabular font-black text-base sm:text-xl tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${
                             cell.markedByWild && !isWinning ? 'text-slate-950' : 'text-white'
                           }`}
                         >
@@ -459,7 +466,7 @@ export function BingoCard({
                       </div>
                     ) : (
                       <span
-                        className={`relative z-10 font-mono-tabular font-black ${
+                        className={`royal-tile-number relative z-10 font-mono-tabular font-black ${
                           compact ? 'text-base sm:text-lg' : 'text-[1.1rem] sm:text-[1.45rem]'
                         } tracking-tight text-[#FFFDF5] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]`}
                       >

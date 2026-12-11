@@ -1,0 +1,61 @@
+/* Royal UI Overhaul - lobby only. Existing Tailwind layout and controls retained. */
+[data-royal-lobby-active="true"]{--metal:#bba16c;--bright:#f5d894;--ink:#131311;--gold:#e5bc70;--edge:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);}
+[data-royal-lobby-active="true"] .royal-hall-image{opacity:1;object-position:center 45%;}
+[data-royal-lobby-active="true"] .royal-hall-scrim{background:linear-gradient(90deg,rgba(8,7,5,.46),rgba(8,7,5,.24) 50%,rgba(8,7,5,.37)),linear-gradient(0deg,#080705a6,transparent 58%,#09080660);}
+[data-royal-lobby-active="true"]>header{background:linear-gradient(180deg,#302b22e8,#100f0eef),url('./assets/royal-lobby/iron.webp');border-bottom:2px solid #b89451;box-shadow:0 6px 24px #000b;backdrop-filter:none;}
+[data-royal-lobby-active="true"]>header>div{max-width:1536px;gap:12px;}
+[data-royal-lobby-active="true"]>header nav{min-width:0;gap:8px;}
+[data-royal-lobby-active="true"]>header nav button,[data-royal-lobby-active="true"]>header>div>div>button{border-radius:4px;box-shadow:inset 0 1px #e2c59665,inset 0 -2px #090706,0 3px 4px #0007;border-color:#85704a;border-bottom-color:#4b3923;background:linear-gradient(#333029,#131211);padding:7px 10px;transition:filter .15s,transform .15s;}
+[data-royal-lobby-active="true"]>header nav button:hover,[data-royal-lobby-active="true"]>header>div>div>button:hover{filter:brightness(1.23);}
+[data-royal-lobby-active="true"]>header nav button:has(.text-emerald-300){background:linear-gradient(#205f50,#102c29);border-color:#67b79b;}
+[data-royal-lobby-active="true"]>header>div>button>span:first-child{border-radius:2px;clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);height:42px;width:36px;background:linear-gradient(130deg,#ffdf81,#c19035 50%,#855119);border:1px solid #e8c879;}
+[data-royal-lobby-active="true"]>main{max-width:1536px;}
+[data-royal-lobby]{gap:24px;min-width:0;}
+[data-royal-lobby] :is(.royal-main-column,.royal-side-column){min-width:0;gap:18px;}
+[data-royal-lobby] .royal-panel{position:relative;padding:2px;border-radius:4px;background:linear-gradient(135deg,#e1cba1 0%,#6f5c40 15%,#aa9470 32%,#382c21 51%,#b49a63 75%,#564333 100%);box-shadow:0 12px 28px #000a;clip-path:var(--edge);}
+[data-royal-lobby] .royal-panel>div{position:relative;border-radius:3px;background:linear-gradient(125deg,#2c2924d9,#151413ed 65%),url('./assets/royal-lobby/iron.webp');border:1px solid #71604a;box-shadow:inset 0 0 0 3px #151310, inset 0 0 25px #0008;padding:18px;backdrop-filter:none;}
+[data-royal-lobby] .royal-panel>div::before,[data-royal-lobby] .royal-panel>div::after{content:'';position:absolute;inset:5px;pointer-events:none;background:linear-gradient(135deg,#b99a61 0 7px,transparent 7px) top left/13px 13px no-repeat,linear-gradient(225deg,#b99a61 0 7px,transparent 7px) top right/13px 13px no-repeat,linear-gradient(45deg,#b99a61 0 7px,transparent 7px) bottom left/13px 13px no-repeat,linear-gradient(315deg,#b99a61 0 7px,transparent 7px) bottom right/13px 13px no-repeat;z-index:1;}
+[data-royal-lobby] .royal-panel>div::after{inset:8px;border:1px solid #c5aa6b19;background:none;z-index:0;}
+[data-royal-lobby] h1{font-size:clamp(24px,2.7vw,42px);line-height:1.04;letter-spacing:-.02em;color:#f7ecd5;text-shadow:0 2px 0 #090807;}
+[data-royal-lobby] .royal-hero-crest{padding:0;border:0;background:none;box-shadow:none;border-radius:0;filter:drop-shadow(0 7px 4px #0009);}
+[data-royal-lobby] .royal-hero-crest>div{width:clamp(86px,9vw,132px);height:auto;aspect-ratio:1;background:transparent;overflow:visible;}
+[data-royal-lobby] .royal-orb-tray{border-radius:4px;background:linear-gradient(#0b0a09,#232018);border-color:#766447;box-shadow:inset 0 2px 7px #000,0 1px #b19a6760;min-width:0;}
+[data-royal-lobby] :is(button,input[type=text],label):not([data-royal-arena]){border-radius:4px;}
+[data-royal-lobby] button{touch-action:manipulation;}
+[data-royal-lobby] button:not([data-royal-arena]):not([data-royal-launch]):not(:disabled){transition:filter .13s,transform .13s,border-color .13s;}
+[data-royal-lobby] button:not(:disabled):hover{filter:brightness(1.13);}
+[data-royal-lobby] button:focus-visible,[data-royal-lobby] input:focus-visible,[data-royal-lobby-active="true"]>header button:focus-visible{outline:2px solid #fff0b0;outline-offset:3px;}
+[data-royal-lobby] button:disabled{opacity:.55;cursor:not-allowed;}
+[data-royal-lobby] .royal-arena-grid{gap:10px;}
+[data-royal-lobby] [data-royal-arena]{isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow:hidden;padding:0 10px 10px;min-height:145px;border:1px solid #a48d65;border-radius:3px;box-shadow:inset 0 0 0 2px #100e0d,0 4px 7px #000a;background:linear-gradient(#28231d,#141210);transition:border-color .15s,filter .15s;clip-path:var(--edge);}
+[data-royal-lobby] .royal-arena-art{width:calc(100% + 20px);margin:0 -10px 8px;aspect-ratio:2.55;min-height:66px;background-size:cover;background-position:center;flex:1;position:relative;}
+[data-royal-lobby] .royal-arena-art::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#171311 0%,transparent 35%);}
+[data-royal-lobby] [data-royal-arena="classic"] .royal-arena-art{background-image:url('./assets/royal-lobby/classic.webp');}
+[data-royal-lobby] [data-royal-arena="mirror"] .royal-arena-art{background-image:url('./assets/royal-lobby/mirror.webp');}
+[data-royal-lobby] [data-royal-arena="turbo"] .royal-arena-art{background-image:url('./assets/royal-lobby/turbo.webp');}
+[data-royal-lobby] [data-royal-arena][aria-pressed=true]{border:2px solid #ffcf69;background:linear-gradient(#4d3018,#23160d);box-shadow:inset 0 0 0 1px #fff3bd,inset 0 0 15px #e5a7495a;}
+[data-royal-lobby] .royal-arena-title{min-width:0;width:100%;}
+[data-royal-lobby] .royal-arena-title span:first-child{font-size:clamp(12px,1.05vw,16px);text-wrap:balance;line-height:1.15;}
+[data-royal-lobby] [data-royal-count],[data-royal-lobby] [data-royal-spell],[data-royal-lobby] [data-royal-emblem]{background:linear-gradient(#302a24,#171513);border:1px solid #75634c;box-shadow:inset 0 1px #c6b28a40,0 2px 5px #0008;}
+[data-royal-lobby] :is([data-royal-count],[data-royal-spell],[data-royal-emblem])[aria-pressed=true]{background:linear-gradient(#59401f,#2a1c12);border-color:#f0c77c;box-shadow:inset 0 0 0 1px #f4cb684d,0 2px 8px #0008;}
+[data-royal-lobby] [data-royal-launch]{position:relative;min-height:54px;border:2px solid #c6a674;clip-path:var(--edge);border-radius:0;padding:10px 8px;font-size:clamp(12px,1.1vw,17px);box-shadow:inset 0 0 0 2px #160e0a70,inset 0 1px 5px #fff0b86b;transition:filter .15s,transform .15s;}
+[data-royal-lobby] [data-royal-launch="duel"]{background:linear-gradient(145deg,#ffe6a0,#d69b34 45%,#9f581b);color:#1d1207;}
+[data-royal-lobby] [data-royal-launch="campaign"]{background:linear-gradient(145deg,#af4a42,#73231f 48%,#340f11);color:#fff3dc;}
+[data-royal-lobby] [data-royal-launch="pvp"]{background:linear-gradient(145deg,#4f9a80,#1c6254 45%,#0a332b);color:#fff3dc;}
+[data-royal-lobby] [data-royal-launch]:active{transform:translateY(2px);}
+[data-royal-lobby] .royal-profile-emblem{background:linear-gradient(145deg,#51422d,#1e1811);border:1px solid #b89a5d;border-radius:4px;}
+[data-royal-lobby] .royal-emblem-icon{display:block;width:34px;height:34px;max-width:100%;margin:auto;filter:drop-shadow(0 2px 2px #000b);}
+[data-royal-lobby] .royal-profile-emblem .royal-emblem-icon{width:48px;height:48px;}
+[data-royal-lobby] [data-royal-emblem]{min-width:0;min-height:46px;padding:4px;}
+[data-royal-lobby] .royal-stats{gap:8px;}
+[data-royal-lobby] .royal-stats>div{padding:10px 8px;min-width:0;border-radius:3px;border-color:#796447;background:linear-gradient(#1b1814,#0d0c0b);}
+[data-royal-lobby] input[type=text]{border-color:#8f7650;background:linear-gradient(#0c0a08,#1c1712);color:#f7edd6;}
+[data-royal-lobby] #player-name{background:linear-gradient(#5f211d,#2f1211);border-color:#ae825a;box-shadow:inset 0 0 0 2px #2b120f;}
+@media (max-width:1150px){[data-royal-lobby-active="true"]>header>div{flex-wrap:wrap;height:auto;min-height:62px;padding-block:8px;gap:8px;}[data-royal-lobby-active="true"]>header nav{order:3;flex:0 0 100%;overflow-x:auto;padding:2px 0 5px;scrollbar-width:thin;}[data-royal-lobby-active="true"]>header nav button{display:flex;min-height:38px;}[data-royal-lobby-active="true"]>header nav button span{display:inline;}}
+@media (max-width:639px){[data-royal-lobby-active="true"]>header{position:relative;}[data-royal-lobby-active="true"]>main{padding:12px 8px;}[data-royal-lobby]{gap:14px;}[data-royal-lobby] .royal-panel>div{padding:14px 11px;}[data-royal-lobby] h1{font-size:26px;}[data-royal-lobby] .royal-orb-tray{padding:10px 5px;}[data-royal-lobby] .royal-orb-tray>div{gap:7px;max-width:100%;}[data-royal-lobby] [data-royal-arena]{min-height:82px;padding:8px 8px 8px 113px;justify-content:center;}[data-royal-lobby] .royal-arena-art{position:absolute;left:0;top:0;bottom:0;height:100%;width:105px;margin:0;min-height:0;aspect-ratio:auto;background-position:center;}[data-royal-lobby] .royal-arena-art::after{background:linear-gradient(90deg,transparent 65%,#171311);}[data-royal-lobby] .royal-arena-title span:first-child{font-size:14px;}[data-royal-lobby] [data-royal-emblem]{min-height:44px;}[data-royal-lobby] .royal-emblem-icon{width:28px;height:28px;}[data-royal-lobby] .royal-stats>div{padding:8px 5px;overflow-wrap:anywhere;}}
+@media (prefers-reduced-motion:reduce){[data-royal-lobby] button,[data-royal-lobby-active="true"]>header button{transition:none!important;}}
+/* Keep the launch actions visible at common desktop heights. */
+@media (min-width:1024px){[data-royal-lobby] .royal-main-column>.royal-panel:first-child .mt-4{margin-top:12px;}[data-royal-lobby] .royal-main-column>.royal-panel:first-child .pt-4{padding-top:12px;}[data-royal-lobby] .royal-hero-crest>div{max-width:112px;}}
+@media (min-width:1151px) and (max-width:1350px){[data-royal-lobby-active="true"]>header>div{flex-wrap:wrap;height:auto;min-height:62px;padding-block:8px;gap:8px;}[data-royal-lobby-active="true"]>header nav{order:3;flex:0 0 100%;overflow-x:auto;padding-block:3px;}[data-royal-lobby-active="true"]>header nav button{min-height:38px;}}
+[data-royal-lobby] :is([data-royal-arena],[data-royal-launch]):focus-visible{outline-offset:-4px;}
+[data-royal-lobby] [data-royal-arena][aria-pressed=true]::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border:2px solid #ffd783;box-shadow:inset 0 0 6px #ffd476, inset 0 0 13px #dca14470;}

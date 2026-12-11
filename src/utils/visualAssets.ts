@@ -1,21 +1,24 @@
-const image = (filename: string) =>
-  `${import.meta.env.BASE_URL}src/assets/images/${filename}`;
+// Vite resolves these assets at build time, including their production base path.
+// Original illustrations remain in src/assets/images; only decorative FX are replaced.
+import arenaBackdrop from '../assets/images/medieval_arena_backdrop_1796934007805.jpg';
+import championTrophy from '../assets/images/medieval_hero_crest_1796934008131.jpg';
+import bingoCardFrame from '../assets/images/medieval_card_frame_1796934008270.jpg';
+import bingoTileEnamel from '../assets/images/medieval_tile_slate_1796934008993.jpg';
+import bingoFreeEmblem from '../assets/images/medieval_free_crest_1796934009105.jpg';
+import relicChalice from '../assets/images/relic_chalice_mana_1796934712934.jpg';
+import relicCrown from '../assets/images/relic_dragon_crown_1796934713225.jpg';
+import relicHourglass from '../assets/images/relic_hourglass_rune_1796934713379.jpg';
+import relicPhoenix from '../assets/images/relic_phoenix_aegis_1796934713860.jpg';
+import splashHero from '../assets/images/medieval_splash_hero_1796935334376.jpg';
+import fxBingoExplosion from '../assets/royal-fx/burst.webp';
+import fxFreezeFrost from '../assets/royal-fx/frost.webp';
+import fxInkSplatter from '../assets/royal-fx/ink.webp';
+import fxCursedEmber from '../assets/royal-fx/curse.webp';
+import fxRunicSparkle from '../assets/royal-fx/spark.webp';
+import fxParchmentGlyphs from '../assets/royal-fx/glyphs.webp';
 
 export const GAME_ASSETS = {
-  arenaBackdrop: image('medieval_arena_backdrop_1796934007805.jpg'),
-  championTrophy: image('medieval_hero_crest_1796934008131.jpg'),
-  fxBingoExplosion: image('medieval_fx_arcane_burst_1796934009710.jpg'),
-  fxFreezeFrost: image('fx_freeze_frost_1796933084056.jpg'),
-  fxInkSplatter: image('fx_ink_splatter_1796933083227.jpg'),
-  fxCursedEmber: image('fx_cursed_ember_1796933084918.jpg'),
-  bingoCardFrame: image('medieval_card_frame_1796934008270.jpg'),
-  bingoTileEnamel: image('medieval_tile_slate_1796934008993.jpg'),
-  bingoFreeEmblem: image('medieval_free_crest_1796934009105.jpg'),
-  relicChalice: image('relic_chalice_mana_1796934712934.jpg'),
-  relicCrown: image('relic_dragon_crown_1796934713225.jpg'),
-  relicHourglass: image('relic_hourglass_rune_1796934713379.jpg'),
-  relicPhoenix: image('relic_phoenix_aegis_1796934713860.jpg'),
-  splashHero: image('medieval_splash_hero_1796935334376.jpg'),
-  fxRunicSparkle: image('fx_runic_sparkle_1796935333666.jpg'),
-  fxParchmentGlyphs: image('fx_parchment_glyphs_1796935334543.jpg'),
+  arenaBackdrop, championTrophy, fxBingoExplosion, fxFreezeFrost, fxInkSplatter,
+  fxCursedEmber, bingoCardFrame, bingoTileEnamel, bingoFreeEmblem, relicChalice,
+  relicCrown, relicHourglass, relicPhoenix, splashHero, fxRunicSparkle, fxParchmentGlyphs,
 } as const;

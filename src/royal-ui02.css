@@ -1,0 +1,102 @@
+/* Royal UI 02 - live elements, scope limited to Bingo Kings. Royal UI 01 remains intact. */
+[data-royal-stage]{--royal-brass:#ac9364;--royal-highlight:#f5dc9b;--royal-metal:linear-gradient(125deg,#2c2924ed,#151412f5 70%),url('./assets/royal-lobby/iron.webp');--royal-rim:linear-gradient(135deg,#d9c49b,#706048 18%,#ab9165 38%,#372c22 60%,#b69c67 85%,#63503b);--royal-inset:linear-gradient(180deg,#201b16,#100e0c);--royal-gold:linear-gradient(145deg,#ffe6a0,#d69b34 45%,#9f581b);--royal-red:linear-gradient(145deg,#994840,#582321 50%,#321715);--royal-green:linear-gradient(145deg,#357a65,#1e5144 50%,#112e29);--royal-blue:linear-gradient(145deg,#305977,#183244 50%,#102334);}
+.royal-emblem-icon{display:block;width:72%;height:72%;max-width:48px;max-height:48px;flex-shrink:0;filter:drop-shadow(0 2px 2px #000a);}
+[data-royal-stage] img[data-royal-image-failed='true']{opacity:0!important;}
+[data-royal-stage] :is(button,input,select,textarea):focus-visible{outline:2px solid #ffe4a3;outline-offset:2px;}
+[data-royal-stage] button{touch-action:manipulation;}
+/* Header stays compact during play, even when the remaining controls need horizontal scroll. */
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header{background:var(--royal-metal);border-bottom-color:#b69759;backdrop-filter:none;box-shadow:0 6px 20px #0009;}
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header>div{max-width:1536px;min-width:0;gap:8px;}
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header nav{min-width:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;}
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header :is(nav button,div>div>button){background:linear-gradient(#333029,#131211);border-color:#806a49;border-bottom-color:#3e3022;border-radius:4px;box-shadow:inset 0 1px #e2c59650,0 2px 5px #0008;}
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header nav button:hover{filter:brightness(1.2);}
+[data-royal-stage]:not([data-royal-lobby-active='true'])>header>div>button>span:first-child{border-radius:2px;clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%);background:var(--royal-gold);}
+[data-royal-stage='PLAYING']>header nav button{min-height:32px;}
+[data-royal-stage='PLAYING']>main{max-width:1536px;}
+/* Waiting, matchup and result screens share the lobby's engraved metal material. */
+.royal-stage-panel{background:var(--royal-rim);border-radius:5px;padding:2px;box-shadow:0 8px 24px #000a;position:relative;min-width:0;}
+.royal-stage-panel>div:first-child{background:var(--royal-metal);border:1px solid #806c50;border-radius:3px;box-shadow:inset 0 0 0 2px #100e0c,inset 0 0 22px #0007;min-width:0;}
+.royal-stage-panel>div:first-child::before{content:'';position:absolute;inset:5px;pointer-events:none;border:1px solid #d5b87924;z-index:1;}
+[data-royal-view='waiting'] .royal-stage-panel>div:first-child{padding:24px;}
+.royal-stage-crest{width:88px;height:88px;display:grid;place-items:center;margin:0 auto 12px;background:radial-gradient(ellipse,#665033,#201912 65%,transparent 72%);}
+.royal-stage-crest .royal-emblem-icon{width:72px;height:72px;max-width:none;max-height:none;}
+.royal-versus-emblem{background:radial-gradient(ellipse,#51422d,#1e1811);border:1px solid #ad8e56;border-radius:4px;}
+.royal-versus-emblem .royal-emblem-icon{width:80%;height:80%;}
+[data-royal-view]:not([data-royal-view='battle']) h2{color:#f7ecd5;text-shadow:0 2px #0e0a07;letter-spacing:.01em;text-wrap:balance;}
+[data-royal-view]:not([data-royal-view='battle']) button{min-height:44px;border-radius:4px;transition:filter .15s,transform .15s;white-space:normal;}
+[data-royal-view]:not([data-royal-view='battle']) button:not(:disabled):hover{filter:brightness(1.15);}
+[data-royal-view]:not([data-royal-view='battle']) button:not(:disabled):active{transform:translateY(2px);}
+[data-royal-view='results'] .royal-stage-panel{max-width:580px;}
+[data-royal-view='results'] .royal-results-crest{width:110px;height:110px;padding:0;background:transparent;box-shadow:none;border:0;}
+[data-royal-view='results'] .royal-results-crest>div{background:transparent;overflow:visible;}
+[data-royal-view='results'] .royal-results-crest img{object-fit:contain;filter:drop-shadow(0 4px 5px #000a);}
+[data-royal-result='loss'] .royal-results-crest{filter:saturate(.6);}
+[data-royal-view='results'] .royal-stage-panel>div>div.grid>div{border-radius:4px;background:var(--royal-inset);}
+/* Gameplay: readable score / time, distinct spell categories and less decorative weight. */
+.royal-battle-grid>div{min-width:0;}
+.royal-hud>div:first-child{padding-block:6px;}
+.royal-hud>div:first-child>div:first-child>div{border-radius:4px;}
+.royal-timer{min-width:72px;justify-content:center;min-height:36px;border-radius:4px;font-variant-numeric:tabular-nums;background:var(--royal-inset);border-color:#aa946b;color:#f9ecd4;}
+.royal-timer[data-royal-urgent='true']{background:linear-gradient(#692724,#361519);color:#ffd7d2;border-color:#e48a79;}
+.royal-hopper{min-width:0;}
+.royal-hopper>div:first-child{background:linear-gradient(120deg,#302721,#13110e 74%),url('./assets/royal-lobby/iron.webp');}
+.royal-history{border-radius:4px;background:#100d0b;border-color:#806c50;min-width:0;}
+.royal-history button{min-height:38px;min-width:40px;border-radius:3px;}
+[data-royal-claim]{border-radius:4px;min-height:46px;white-space:normal;line-height:1.15;transition:transform .12s,filter .12s;}
+[data-royal-claim]:disabled{background:var(--royal-inset);border-color:#5a4a36;color:#b9ae9d;}
+[data-royal-claim]:not(:disabled){background:linear-gradient(145deg,#b7e9be,#5aab78 43%,#28704e);color:#122c21;border-color:#c3e3b5;box-shadow:inset 0 0 0 2px #103d2540,0 0 14px #3ed48e4d;}
+.royal-mana-track{border-color:#ab8c54;background:#0d0a08;}
+.royal-mana-track>div{background:linear-gradient(90deg,#9d692a,#e5af4e 65%,#fbe4a0);box-shadow:inset 0 1px #fff3b7aa;}
+[data-royal-power]{border-radius:4px;min-width:0;min-height:72px;background:var(--royal-inset);border:1px solid #8b7654;box-shadow:inset 0 1px #f1d49a3b,0 2px 5px #0008;}
+[data-royal-power][data-royal-category='ataque']:not(:disabled){background:var(--royal-red);border-color:#ab7464;}
+[data-royal-power][data-royal-category='defensa']:not(:disabled){background:var(--royal-blue);border-color:#7ba7b9;}
+[data-royal-power][data-royal-casting='true']{background:linear-gradient(145deg,#ffe3a2,#e3b25a 60%,#ab742d);color:#22170c;border-color:#fff1b7;box-shadow:inset 0 0 0 2px #603a1c50,0 0 13px #e8ba6a55;}
+[data-royal-power][data-royal-casting='true'] .text-stone-400{color:#332411;}
+[data-royal-power]:disabled{background:#1b1815;border-color:#5e5143;color:#b3aa9b;opacity:.65;}
+[data-royal-power] .truncate{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;}
+[data-royal-power]>div:first-child>span:first-child{width:30px;height:30px;}
+[data-royal-power]:not(:disabled):active{transform:translateY(2px);}
+.royal-rival{border-radius:5px;min-width:0;}
+.royal-rival[data-royal-rival-state='normal']{background:linear-gradient(135deg,#b79876,#795247 40%,#4c3028,#a88c5b);}
+.royal-rival>div:first-child{background:var(--royal-metal);border:1px solid #806c50;border-radius:3px;min-width:0;}
+.royal-rival-board{background:var(--royal-inset);border-color:#806c50;border-radius:4px;}
+.royal-rival-board>div:first-child>div{border-radius:2px;box-shadow:inset 0 1px #d4ae7350;}
+.royal-rival button{border-radius:3px;min-height:36px;white-space:normal;}
+[data-royal-view='battle'] .royal-frame-art{opacity:.30;}
+[data-royal-view='battle'] .royal-card-frame{background:var(--royal-metal);}
+[data-royal-view='battle'] .royal-card[data-royal-frame-state='normal']{border-radius:5px;background:var(--royal-rim);}
+[data-royal-view='battle'] .royal-card[data-royal-frame-state='normal'] .royal-card-frame{border-radius:3px;}
+[data-royal-view='battle'] .royal-column{border-radius:4px;}
+[data-royal-view='battle'] .royal-grid-bed{border-radius:4px;background:#0b0c11;border-color:#8f7955;}
+[data-royal-view='battle'] .royal-tile{border-radius:4px;}
+[data-royal-view='battle'] .royal-enamel-art{opacity:.18;}
+/* All replacements carry real alpha, and keep their circular geometry. */
+[data-royal-fx]{object-fit:contain!important;mix-blend-mode:normal!important;pointer-events:none;}
+[data-royal-fx='burst']{opacity:.82;}
+[data-royal-fx='spark']{opacity:.88;}
+[data-royal-fx='frost'],[data-royal-fx='ink']{opacity:.95;}
+[data-royal-fx='curse']{opacity:.88;}
+/* Modal design system. Cover both formerly unconstrained and internally scrolling panels.
+   The overlay itself scrolls only when necessary; auto margins avoid losing its top. */
+[data-royal-stage] [role='dialog'][aria-modal='true']{overflow-y:auto;overflow-x:hidden;align-items:flex-start;overscroll-behavior:contain;backdrop-filter:none;background:#080706e6;padding:clamp(8px,2.4vw,24px);}
+[data-royal-stage] [role='dialog'][aria-modal='true']>div{flex:0 0 auto;margin:auto;min-width:0;max-height:none!important;background:var(--royal-rim);padding:2px;border-radius:5px;box-shadow:0 20px 60px #000b;}
+[data-royal-stage] [role='dialog'][aria-modal='true']>div>div:first-child{background:var(--royal-metal);border:1px solid #8c7653;border-radius:3px;box-shadow:inset 0 0 0 2px #18130f,inset 0 0 20px #0006;max-height:calc(100dvh - clamp(16px,4.8vw,48px) - 6px)!important;overflow-y:auto;overscroll-behavior:contain;min-width:0;}
+[data-royal-stage] [role='dialog'] h2{color:#f7ecd5;line-height:1.2;white-space:normal;text-overflow:clip;text-wrap:balance;}
+[data-royal-stage] [role='dialog'] :is(button,input[type='text'],select,textarea){border-radius:4px;max-width:100%;}
+[data-royal-stage] [role='dialog'] button{min-height:36px;transition:filter .15s,transform .15s;}
+[data-royal-stage] [role='dialog'] button:not(:disabled):hover{filter:brightness(1.14);}
+[data-royal-stage] [role='dialog'] button[aria-label^='Cerrar']{min-width:42px;min-height:42px;flex-shrink:0;}
+[data-royal-stage] [role='dialog'] :is(button,input,select,textarea):focus-visible{outline-offset:-3px;}
+[data-royal-stage] [role='dialog'] .grid>div{min-width:0;}
+[data-royal-stage] [role='dialog'] [aria-pressed='true']{border-color:#e8c67d;box-shadow:inset 0 0 0 1px #e8c67d60;}
+[data-royal-stage] [role='dialog'] .overflow-y-auto{scrollbar-width:thin;scrollbar-color:#91774e #15120f;}
+/* Intro remains its own artwork, with the same metal buttons. Keep the entry action reachable. */
+[data-royal-splash]{overflow-y:auto!important;overscroll-behavior:contain;}
+[data-royal-splash] h1{letter-spacing:.055em;text-shadow:0 2px #160d08,0 4px 8px #000;}
+[data-royal-splash] [data-royal-enter]{background:var(--royal-gold);border:2px solid #f1d596;border-radius:4px;min-height:54px;color:#22170b;box-shadow:inset 0 0 0 2px #724c1b65,inset 0 1px #fff3bf,0 7px 22px #000a;}
+[data-royal-splash] [data-royal-enter]:hover{filter:brightness(1.12);}
+@media (max-width:1023px){[data-royal-view='battle'] .royal-mana-panel{max-width:560px;width:100%;margin-inline:auto;}[data-royal-stage]:not([data-royal-lobby-active='true']):not([data-royal-stage='PLAYING'])>header>div{height:auto;min-height:54px;flex-wrap:wrap;padding-block:6px;}[data-royal-stage]:not([data-royal-lobby-active='true']):not([data-royal-stage='PLAYING'])>header nav{order:3;flex:0 0 100%;}[data-royal-stage]:not([data-royal-lobby-active='true']):not([data-royal-stage='PLAYING'])>header nav button{display:flex;min-height:38px;}}
+@media (max-width:639px){[data-royal-stage='PLAYING']>header>div{padding-inline:6px;gap:4px;}[data-royal-stage='PLAYING']>header>div>button>span:nth-child(2){font-size:12px;letter-spacing:0;}[data-royal-stage='PLAYING']>header>div>button{gap:4px;}[data-royal-stage='PLAYING']>header nav button{padding-inline:6px;}[data-royal-stage='PLAYING']>header nav button>span{display:none;}[data-royal-stage='PLAYING']>header>div>div>button{padding-inline:6px;}[data-royal-view='battle'] .royal-timer{min-width:65px;min-height:34px;}[data-royal-view='battle'] .royal-hopper>div:first-child{padding-inline:5px;gap:4px;}[data-royal-view='battle'] .royal-history{padding:4px;gap:3px;}[data-royal-view='battle'] .royal-history .royal-orb-shell{width:30px;height:30px;}[data-royal-view='battle'] .royal-history .royal-orb-medallion{width:21px;height:21px;}[data-royal-view='battle'] .royal-history .royal-orb-number{font-size:10px;}[data-royal-view='battle'] .royal-history>div:nth-of-type(n+3){display:none;}[data-royal-stage] [role='dialog'] button{min-height:40px;}[data-royal-stage] [role='dialog'] button[aria-label^='Cerrar']{min-height:44px;min-width:44px;}[data-royal-stage] [role='dialog'] h2{font-size:clamp(16px,4.8vw,22px);} [data-royal-view='results'] .royal-stage-panel>div:first-child{padding:18px 12px;}[data-royal-view='results'] .royal-results-crest{width:84px;height:84px;}[data-royal-view='results'] .royal-stage-panel>div>div.grid>div{padding:12px 8px;}}
+@media (max-width:380px){[data-royal-view='battle'] .royal-history>div:nth-of-type(n+2){display:none;}[data-royal-view='battle'] .royal-hopper .truncate{white-space:normal;line-height:1.1;}[data-royal-view='battle'] .royal-card-status{flex-wrap:wrap;}[data-royal-view='battle'] .royal-card-status .royal-near-label{margin-left:auto;}[data-royal-view='waiting'] .royal-stage-panel>div:first-child{padding:18px 12px;}}
+@media (max-height:540px){[data-royal-view='matchmaking'],[data-royal-view='waiting'],[data-royal-view='results']{padding-block:12px;align-items:flex-start;}[data-royal-splash] h1{font-size:clamp(28px,6.6vh,42px);}[data-royal-splash]>div:last-child{padding-top:10px;padding-bottom:12px;}}
+@media (prefers-reduced-motion:reduce){[data-royal-stage] :is(.royal-stage-panel,.royal-rival,.royal-timer,[data-royal-power],[data-royal-claim],[role='dialog'] button){animation:none!important;transition:none!important;}[data-royal-stage] [data-royal-fx]{animation:none!important;}[data-royal-fx='burst'],[data-royal-fx='spark']{display:none;}[data-royal-stage] .animate-rival-flash-sweep{display:none;} }

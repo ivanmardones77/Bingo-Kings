@@ -97,6 +97,7 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
 
   return (
     <div
+      data-royal-splash
       className={`fixed inset-0 z-50 flex flex-col justify-between bg-[#08060A] text-[#FAF5E8] overflow-hidden transition-opacity duration-300 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
@@ -204,6 +205,7 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
             <button
               type="button"
               onClick={handleEnter}
+              data-royal-enter
               className="w-full sm:w-auto min-w-[260px] py-4 px-8 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 hover:from-amber-100 hover:to-orange-600 border border-amber-200/70 border-b-[5px] border-b-amber-950 text-stone-950 font-display font-black text-base sm:text-lg shadow-[inset_0_2px_2px_rgba(255,255,255,0.75),0_14px_34px_rgba(217,119,6,0.45)] flex items-center justify-center gap-2.5 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-5 h-5 fill-stone-950" />
