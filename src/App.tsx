@@ -57,7 +57,6 @@ import {
 import {
   ARENA_MODES,
   AVATARS,
-  CAMPAIGN_BOSSES,
   CLAN_EMBLEMS,
   DEFAULT_PLAYER_STATS,
   MYTHIC_RELICS,
@@ -115,6 +114,13 @@ import './royal-collection11.css';
 import './royal-achievements12.css';
 import './royal-progression13.css';
 import './royal-forge14.css';
+import './royal-adventure15.css';
+import './royal-legends16.css';
+import { RoyalLegendHUD, RoyalLegendIntro } from './components/RoyalLegend';
+import { legendPlan, interruption, rivalMarkChance, subtractBounded } from './utils/legendsModel';
+import type { LegendCast, LegendResolution } from './utils/legendsModel';
+import { useLegendDirector } from './utils/useLegendDirector';
+import { adventureNode, adventureSummary, canChallenge, nextAdventureNode, resolveConquest } from './utils/adventureModel';
 import { RoyalForge } from './components/RoyalForge';
 import { performSavedForge, forgeFeedback } from './utils/forgeModel';
 import type { ForgeAction, ForgeFeedback } from './utils/forgeModel';
@@ -146,6 +152,7 @@ interface RoundSummary {
   clanTag?: string;
   treasureGoldEarned?: number;
   bossClearedName?: string;
+  adventureMessage?: string;
 }
 
 interface CursedAlert {
@@ -284,6 +291,7 @@ export default function App() {
   const deckIndexRef = useRef<number>(0);
   const rivalClaimedIdsRef = useRef<Set<string>>(new Set());
   const matchEndedRef = useRef<boolean>(false);
+  const legendHasteUntilRef = useRef(0);
   const goldenHourNotifiedRef = useRef<boolean>(false);
   const cardCountRef = useRef<1 | 2>(cardCount);
   cardCountRef.current = cardCount;
@@ -795,6 +803,50 @@ export default function App() {
     [showToast]
   );
 
+  // The encounter director consumes its scheduled cast BEFORE invoking this
+  // callback. Do not execute spells inside a replayable state updater.
+  const executeLegendPower = useCallback((cast: LegendCast): LegendResolution => {
+    const snap = latestMatchRef.current;
+    if (matchEndedRef.current || snap.isPvpMatch || !snap.rival) return { status: 'skipped', detail: 'Duelo terminado.' };
+    const now = Date.now();
+    const from = snap.rival.profile.name;
+    const prevented = interruption(cast, now, snap.rival.frozenUntil, snap.shieldUntil);
+    if (prevented === 'interrupted') {
+      showToast('¡Conjuro interrumpido! El guardián está congelado.');
+      return { status: 'interrupted', detail: 'Tu hielo interrumpió al guardián.' };
+    }
+    if (prevented === 'blocked') {
+      if (cast.power === 'freeze' || cast.power === 'ink') applyIncomingAttackToPlayer(cast.power, from);
+      else { soundEngine.playShieldBlock(); haptics.spell(); showToast('¡Égida de Hierro bloqueó el conjuro!'); }
+      return { status: 'blocked', detail: 'Tu Égida protegió el cartón.' };
+    }
+    switch (cast.power) {
+      case 'freeze':
+      case 'ink':
+        applyIncomingAttackToPlayer(cast.power, from);
+        return { status: 'cast', detail: cast.power === 'freeze' ? 'Rompe las runas congeladas.' : 'Limpia las runas cubiertas de tinta.' };
+      case 'mana':
+        setEnergy(e => subtractBounded(e, cast.amount));
+        soundEngine.playIncomingAttack(); haptics.incomingAttack();
+        showToast(`¡${cast.title}! Hasta −${cast.amount} maná`);
+        return { status: 'cast', detail: `Hasta −${cast.amount} maná.` };
+      case 'combo':
+        setCombo(c => subtractBounded(c, cast.amount));
+        soundEngine.playIncomingAttack(); haptics.incomingAttack();
+        showToast(`¡${cast.title}! Hasta −${cast.amount} de combo`);
+        return { status: 'cast', detail: `Hasta −${cast.amount} de combo.` };
+      case 'shield':
+        setRival(prev => prev ? { ...prev, shieldedUntil: Math.max(prev.shieldedUntil, now + cast.amount), lastActionText: cast.title } : prev);
+        showToast(`¡${cast.title}! Guardián protegido.`);
+        return { status: 'cast', detail: `Escudo rival durante ${cast.amount / 1000}s.` };
+      case 'haste':
+        legendHasteUntilRef.current = now + cast.amount;
+        showToast(`¡${cast.title}! El rival acelera sus marcas.`);
+        return { status: 'cast', detail: `Marcado rival más fiable durante ${cast.amount / 1000}s.` };
+    }
+  }, [applyIncomingAttackToPlayer, showToast]);
+  const legend = useLegendDirector(activeBoss?.id, phase === 'PLAYING' && !isPvpMatch, timeLeftSec, executeLegendPower);
+
   // Trigger a skill shot or cursed ball alert when a ball arrives
   const handleNewBallEvents = useCallback(
     (ball: CalledBall, ballCount: number, currentCards: BingoCell[][][]) => {
@@ -889,7 +941,12 @@ export default function App() {
 
       const draw = finalPlayerScore === finalRival.score;
       const won = finalPlayerScore > finalRival.score;
-      const bossWon = Boolean(activeBoss && won);
+      // Only a first eligible conquest grants the territory bonus. A replay
+      // still pays the original normal battle loot and arena modifiers.
+      const encounter = adventureNode(activeBoss?.id);
+      const conquestOutcome = { won, wasPvp, perfects: finalPerfects, bingos: finalPatterns.length };
+      const conquest = resolveConquest(profile, encounter?.id, conquestOutcome);
+      const bossWon = conquest.firstClear;
 
       const baseTrophyDelta = draw
         ? 5
@@ -897,18 +954,16 @@ export default function App() {
         ? (wasPvp ? 40 : 28) + Math.min(profile.winStreak * 4, 20)
         : -12;
       const trophyDelta =
-        baseTrophyDelta + (bossWon && activeBoss ? activeBoss.rewardTrophies : 0);
+        baseTrophyDelta + conquest.trophies;
 
       const baseCoins = won
         ? (wasPvp ? 260 : 180) + finalPatterns.length * 40
         : draw
         ? 95
         : 55;
-      const coinsEarned =
-        Math.round(baseCoins * effectiveGoldMult) +
-        (bossWon && activeBoss ? activeBoss.rewardCoins : 0);
-      const bossTokens = bossWon && activeBoss ? activeBoss.rewardTokens : 0;
-      const xpEarned = (won ? 140 : 60) + (bossWon ? 80 : 0);
+      const normalCoins = Math.round(baseCoins * effectiveGoldMult);
+      const coinsEarned = normalCoins + conquest.gold;
+      const xpEarned = (won ? 140 : 60) + conquest.xp;
 
       if (won) soundEngine.playVictory();
       else soundEngine.playDefeat();
@@ -929,33 +984,35 @@ export default function App() {
         bingosCount: finalPatterns.length,
         perfects: finalPerfects,
         wasPvp,
-        bossStage: activeBoss?.stage,
+        bossStage: !wasPvp && encounter?.kind === 'main' ? encounter.boss.stage : undefined,
+        adventureId: wasPvp ? undefined : encounter?.id,
       };
 
       setProfile((prev) => {
         const prevStats = prev.stats || DEFAULT_PLAYER_STATS;
+        // Re-evaluate against the actual previous state, so a replay cannot
+        // grant a second conquest reward. Persist reward and conquest together.
+        const settledConquest = resolveConquest(prev, encounter?.id, conquestOutcome);
+        const settledCoins = normalCoins + settledConquest.gold;
         const nextWinStreak = won ? prev.winStreak + 1 : 0;
         const next: PlayerProfile = {
           ...prev,
-          trophies: Math.max(0, prev.trophies + trophyDelta),
-          coins: prev.coins + coinsEarned,
-          xp: prev.xp + xpEarned,
-          freePowerTokens: prev.freePowerTokens + bossTokens,
+          ...settledConquest.progress,
+          trophies: Math.max(0, prev.trophies + baseTrophyDelta + settledConquest.trophies),
+          coins: prev.coins + settledCoins,
+          xp: prev.xp + (won ? 140 : 60) + settledConquest.xp,
+          freePowerTokens: prev.freePowerTokens + settledConquest.tokens,
           bestScore: Math.max(prev.bestScore, finalPlayerScore),
           wins: won ? prev.wins + 1 : prev.wins,
           gamesPlayed: prev.gamesPlayed + 1,
           winStreak: nextWinStreak,
-          campaignStage:
-            bossWon && activeBoss
-              ? Math.max(prev.campaignStage ?? 0, activeBoss.stage)
-              : prev.campaignStage ?? 0,
           stats: {
             totalPerfects: prevStats.totalPerfects + finalPerfects,
             totalBingos: prevStats.totalBingos + finalPatterns.length,
             totalDaubs: prevStats.totalDaubs + matchDaubsCount,
             totalTreasures: prevStats.totalTreasures + matchTreasuresFound,
             totalCoinsEarned:
-              prevStats.totalCoinsEarned + coinsEarned + matchTreasureGold,
+              prevStats.totalCoinsEarned + settledCoins + matchTreasureGold,
             bestWinStreak: Math.max(prevStats.bestWinStreak, nextWinStreak),
             highestCombo: Math.max(prevStats.highestCombo, finalMaxCombo),
           },
@@ -1031,6 +1088,7 @@ export default function App() {
         clanTag: activeClan?.tag,
         treasureGoldEarned: matchTreasureGold > 0 ? matchTreasureGold : undefined,
         bossClearedName: bossWon && activeBoss ? activeBoss.name : undefined,
+        adventureMessage: conquest.message,
       });
       setPhase('ROUND_OVER');
     },
@@ -1048,6 +1106,8 @@ export default function App() {
       profile.clientId,
       profile.name,
       profile.winStreak,
+      profile.campaignStage,
+      profile.adventureCleared,
       spawnParticles,
       syncProfileToServer,
     ]
@@ -1373,10 +1433,19 @@ export default function App() {
   // Start Solo / AI Battle or Campaign Boss Duel
   const launchAiDuel = useCallback(
     (boss: CampaignBoss | null) => {
+      if (boss) {
+        const node = adventureNode(boss.id);
+        if (!node || !canChallenge(profile, boss.id)) {
+          showToast('Este territorio todavía está bloqueado.');
+          return;
+        }
+        boss = node.boss;
+      }
       closeSocket();
       const chosenMode = boss ? boss.arenaMode : arenaMode;
       if (boss) setArenaMode(boss.arenaMode);
       setActiveBoss(boss);
+      legendHasteUntilRef.current = 0;
       setShowCampaignModal(false);
 
       const arenaCfg = ARENA_MODES[chosenMode];
@@ -1460,7 +1529,7 @@ export default function App() {
         frozenUntil: 0,
         inkedUntil: 0,
         shieldedUntil: 0,
-        lastActionText: boss ? boss.ruleLabel : 'Preparando cartón...',
+        lastActionText: boss && legendPlan(boss.id) ? 'Preparando poder legendario...' : boss ? boss.ruleLabel : 'Preparando cartón...',
         nearBingo: false,
         isHumanPvp: false,
       });
@@ -1473,6 +1542,9 @@ export default function App() {
       closeSocket,
       dailyBlessing.startManaBonus,
       profile.freePowerTokens,
+      profile.campaignStage,
+      profile.adventureCleared,
+      showToast,
       relaxedMode,
       relicBonuses.startManaBonus,
       updateProfile,
@@ -1486,20 +1558,20 @@ export default function App() {
     [launchAiDuel]
   );
 
-  // Auto-transition from MATCHMAKING -> PLAYING for Bot match
+  // Both the automatic intro and the skip button enter exactly once.
+  const enterBotArena = useCallback(() => {
+    if (phase !== 'MATCHMAKING' || matchEndedRef.current || deckIndexRef.current !== 0 || ballDeck.length === 0) return;
+    const first = { ...ballDeck[0], calledAt: Date.now() };
+    deckIndexRef.current = 1;
+    setCalledBalls([first]);
+    handleNewBallEvents(first, 1, playerCards);
+    setPhase('PLAYING');
+  }, [ballDeck, handleNewBallEvents, phase, playerCards]);
   useEffect(() => {
     if (phase !== 'MATCHMAKING') return;
-    const t = setTimeout(() => {
-      if (ballDeck.length > 0) {
-        const first = { ...ballDeck[0], calledAt: Date.now() };
-        deckIndexRef.current = 1;
-        setCalledBalls([first]);
-        handleNewBallEvents(first, 1, playerCards);
-      }
-      setPhase('PLAYING');
-    }, 1050);
+    const t = setTimeout(enterBotArena, legendPlan(activeBoss?.id) ? 4200 : 1050);
     return () => clearTimeout(t);
-  }, [ballDeck, handleNewBallEvents, phase, playerCards]);
+  }, [phase, activeBoss?.id, enterBotArena]);
 
   // Master 500ms Clock for Expirations, Cursed Ball Penalty & Bot Match Timer
   useEffect(() => {
@@ -1621,9 +1693,11 @@ export default function App() {
         }
 
         // Occasional rival defensive shield (~4% per tick, scaled for bosses)
+        const hasLegend = Boolean(legendPlan(activeBoss?.id));
         const freqScale = activeBoss?.attackFreqMult ?? 1;
         let nextShieldedUntil = prev.shieldedUntil;
         if (
+          !hasLegend &&
           now >= prev.shieldedUntil &&
           now >= prev.frozenUntil &&
           Math.random() < 0.04 * freqScale
@@ -1632,7 +1706,7 @@ export default function App() {
         }
 
         // Occasional rival counter-attack (~6% per tick, scaled for bosses)
-        if (Math.random() < 0.06 * freqScale) {
+        if (!hasLegend && Math.random() < 0.06 * freqScale) {
           const atk = Math.random() < 0.5 ? 'ink' : 'freeze';
           applyIncomingAttackToPlayer(atk, prev.profile.name);
         }
@@ -1650,7 +1724,7 @@ export default function App() {
             ? { ...prev, shieldedUntil: nextShieldedUntil, lastActionText: 'Égida activada' }
             : prev;
         }
-        if (Math.random() > prev.profile.skillFactor) {
+        if (Math.random() > rivalMarkChance(prev.profile.skillFactor, now, hasLegend ? legendHasteUntilRef.current : 0)) {
           return nextShieldedUntil !== prev.shieldedUntil
             ? { ...prev, shieldedUntil: nextShieldedUntil, lastActionText: 'Égida activada' }
             : prev;
@@ -1690,7 +1764,7 @@ export default function App() {
     }, 1500);
 
     return () => clearInterval(rivalTimer);
-  }, [applyIncomingAttackToPlayer, calledNumberSet, isPvpMatch, phase]);
+  }, [applyIncomingAttackToPlayer, calledNumberSet, isPvpMatch, phase, activeBoss?.attackFreqMult, activeBoss?.id]);
 
   // Sync player progress to PvP server whenever score/card changes
   useEffect(() => {
@@ -2501,10 +2575,8 @@ export default function App() {
   const isScanActive = nowMs < scanUntil;
   const isShieldActive = nowMs < shieldUntil;
   const isGoldenHour = phase === 'PLAYING' && timeLeftSec > 0 && timeLeftSec <= 20;
-  const nextCampaignBoss =
-    CAMPAIGN_BOSSES[
-      Math.min(CAMPAIGN_BOSSES.length - 1, Math.max(0, profile.campaignStage ?? 0))
-    ];
+  const kingdomProgress = adventureSummary(profile);
+  const nextCampaignBoss = nextAdventureNode(profile);
 
   return (
     <div onErrorCapture={(event) => { const target = event.target; if (target instanceof HTMLImageElement && (target.alt === '' || target.getAttribute('aria-hidden') === 'true' || target.closest('[aria-hidden="true"]'))) target.dataset.royalImageFailed = 'true'; }} onLoadCapture={(event) => { if (event.target instanceof HTMLImageElement) delete event.target.dataset.royalImageFailed; }} data-royal-stage={phase} data-royal-lobby-active={phase === 'LOBBY' ? 'true' : undefined} className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
@@ -2894,7 +2966,7 @@ export default function App() {
                         className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-rose-400 via-rose-600 to-red-900 hover:from-rose-300 hover:to-red-800 border-b-[5px] border-red-950 text-[#FFF8EB] font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.35),0_10px_24px_rgba(225,29,72,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Crown className="w-4 h-4 text-amber-200" />
-                        <span>Torneo ({Math.min(5, profile.campaignStage ?? 0)}/5)</span>
+                        <span>Aventura ({kingdomProgress.total}/8)</span>
                       </button>
 
                       <button
@@ -3121,10 +3193,10 @@ export default function App() {
                 >
                   <div className="min-w-0">
                     <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                      Campaña PvE
+                      Mapa del reino
                     </div>
                     <div className="text-[11px] text-rose-200/90 mt-0.5 truncate">
-                      {nextCampaignBoss.name}
+                      {kingdomProgress.total === kingdomProgress.max ? 'Reino conquistado' : nextCampaignBoss.area}
                     </div>
                   </div>
                   <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-rose-400/30 flex items-center justify-center shrink-0">
@@ -3247,7 +3319,7 @@ export default function App() {
 
         {/* ================= MATCHMAKING (BOT) ================= */}
         {phase === 'MATCHMAKING' && rival && (
-          <div data-royal-view="matchmaking" className="flex-1 flex items-center justify-center py-10">
+          <div data-royal-view="matchmaking" data-rl-encounter={legendPlan(activeBoss?.id)?.id} className="flex-1 flex items-center justify-center py-10">
             <div className="royal-champions-versus royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
               <div className="rounded-[23px] bg-gradient-to-b from-[#231B26] via-[#16121A] to-[#0D0A10] p-8 text-center shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
                 <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-2">
@@ -3296,9 +3368,9 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="text-sm font-display font-bold text-stone-300">
-                  Forjando relicario de 75 orbes...
-                </div>
+                {activeBoss && legendPlan(activeBoss.id) ? <RoyalLegendIntro bossId={activeBoss.id} onEnter={enterBotArena} /> : (
+                  <div className="text-sm font-display font-bold text-stone-300">Forjando relicario de 75 orbes...</div>
+                )}
               </div>
             </div>
           </div>
@@ -3306,7 +3378,7 @@ export default function App() {
 
         {/* ================= PLAYING ARENA ================= */}
         {phase === 'PLAYING' && rival && (
-          <div data-royal-view="battle" className="flex-1 flex flex-col gap-1.5 sm:gap-2">
+          <div data-royal-view="battle" data-rl-encounter={legend?.plan.id} className="flex-1 flex flex-col gap-1.5 sm:gap-2">
             {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
             <div className="royal-stage-panel royal-hud rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
               <div className="rounded-[14px] sm:rounded-[18px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
@@ -3392,7 +3464,7 @@ export default function App() {
                 </div>
 
                 {/* Stable alert rail: reserve both rows throughout the match. */}
-                <div className="royal-alert-rail">
+                <div className="royal-alert-rail" data-rl-active={legend ? true : undefined}>
                 {/* Cursed Orb Alert (compact inline strip directly between balls and card) */}
                 {cursedAlert ? (
                   <div
@@ -3438,6 +3510,7 @@ export default function App() {
                     </span>
                   </div>
                 ) : <div data-royal-alert="skill" className="royal-alert-idle">Desafío rúnico · En espera</div>}
+                {legend && <RoyalLegendHUD plan={legend.plan} view={legend.view} />}
                 </div>
 
                 <div className="royal-hud-timer flex items-center gap-2 shrink-0">
@@ -3981,9 +4054,12 @@ export default function App() {
                     </span>
                   </div>
                   <RoyalProgressionMini profile={profile} earnedXp={roundSummary.xpEarned} onOpen={() => setProfileTab('progression')} />
+                  {roundSummary.adventureMessage && (
+                    <p className="ra-result-note" role="status">{roundSummary.adventureMessage}</p>
+                  )}
                   {roundSummary.bossClearedName && (
                     <div className="flex justify-between font-bold text-amber-300">
-                      <span>Señor Derrotado</span>
+                      <span>Guardián vencido</span>
                       <span>{roundSummary.bossClearedName}</span>
                     </div>
                   )}
@@ -4046,12 +4122,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      setShowCampaignModal(Boolean(activeBoss));
                       setActiveBoss(null);
                       setPhase('LOBBY');
                     }}
                     className="py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#29202D] to-[#151018] hover:from-[#36293B] hover:to-[#1E1622] border border-amber-400/20 border-b-[5px] border-b-[#070509] text-[#FAF3E0] font-display font-bold text-sm sm:text-base transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                   >
-                    Volver al Bastión
+                    {activeBoss ? 'Volver al mapa' : 'Volver al Bastión'}
                   </button>
                 </div>
               </div>

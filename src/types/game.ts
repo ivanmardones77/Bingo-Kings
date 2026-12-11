@@ -103,6 +103,7 @@ export interface MatchHistoryEntry {
   perfects: number;
   wasPvp: boolean;
   bossStage?: number;
+  adventureId?: string; // Encounter identity, absent in legacy history.
 }
 
 export interface PlayerStats {
@@ -253,6 +254,7 @@ export interface PlayerProfile {
   relaxedMode?: boolean;
   daubStamp?: DaubStampId;
   campaignStage?: number; // 0..5 defeated lords
+  adventureCleared?: string[]; // Optional route conquests; independent of the five lords.
   stats?: PlayerStats;
   matchHistory?: MatchHistoryEntry[];
   clanId?: string | null;
