@@ -6,11 +6,19 @@ import {
   BingoLetter,
   BingoPattern,
   CalledBall,
+  CampaignBoss,
   ClanEmblemId,
+  DailyBlessing,
+  DailyQuestItem,
+  DailyQuestMetric,
+  DailyQuestsState,
   DailyRewardDay,
+  DaubStampId,
+  DaubStampMeta,
   LeaderboardEntry,
   MythicRelicMeta,
   PlayerProfile,
+  PlayerStats,
   PowerUpId,
   PowerUpMeta,
   RelicId,
@@ -78,25 +86,25 @@ export const ARENA_MODES: Record<ArenaMode, ArenaMeta> = {
   classic: {
     id: 'classic',
     name: 'Torneo del Rey',
-    subtitle: '90s · Tablas únicas · Orbes malditos',
-    durationSec: 90,
-    ballIntervalMs: 2200,
+    subtitle: '110s · Ritmo táctico · Orbes malditos',
+    durationSec: 110,
+    ballIntervalMs: 3200,
     energyMult: 1,
   },
   mirror: {
     id: 'mirror',
     name: 'Espejo Arcano',
-    subtitle: '90s · Misma tabla exacta que tu rival',
-    durationSec: 90,
-    ballIntervalMs: 2150,
+    subtitle: '110s · Misma tabla exacta que tu rival',
+    durationSec: 110,
+    ballIntervalMs: 3100,
     energyMult: 1.15,
   },
   turbo: {
     id: 'turbo',
     name: 'Asedio Relámpago',
-    subtitle: '60s · Orbes veloces · Maná ×2',
-    durationSec: 60,
-    ballIntervalMs: 1550,
+    subtitle: '75s · Orbes ágiles · Maná ×2',
+    durationSec: 75,
+    ballIntervalMs: 2250,
     energyMult: 2,
   },
 };
@@ -282,7 +290,54 @@ export const MYTHIC_RELICS: MythicRelicMeta[] = [
   },
 ];
 
-export function getActiveRelicBonuses(relicIds?: RelicId[]): ActiveRelicBonuses {
+export const MAX_RELIC_LEVEL = 5;
+
+export function getRelicLevel(
+  relicId: RelicId,
+  relicLevels?: Partial<Record<RelicId, number>>
+): number {
+  const raw = relicLevels?.[relicId] ?? 1;
+  return Math.min(MAX_RELIC_LEVEL, Math.max(1, Math.floor(raw)));
+}
+
+export function getRelicUpgradeCost(currentLevel: number): number | null {
+  if (currentLevel >= MAX_RELIC_LEVEL) return null;
+  const costs: Record<number, number> = {
+    1: 250,
+    2: 500,
+    3: 900,
+    4: 1400,
+  };
+  return costs[currentLevel] ?? null;
+}
+
+export function getRelicStatsAtLevel(
+  relic: MythicRelicMeta,
+  level: number
+): ActiveRelicBonuses {
+  const lvl = Math.min(MAX_RELIC_LEVEL, Math.max(1, Math.floor(level)));
+  const extraSteps = lvl - 1;
+  const scale = 1 + extraSteps * 0.25; // +25% bonus power per forge level
+
+  return {
+    manaSpeedMult: Number((1 + (relic.manaSpeedMult - 1) * scale).toFixed(3)),
+    passiveManaPerSec: Number((relic.passiveManaPerSec * scale).toFixed(2)),
+    scoreBonusMult: Number((1 + (relic.scoreBonusMult - 1) * scale).toFixed(3)),
+    perfectWindowBonusMs:
+      relic.perfectWindowBonusMs > 0
+        ? Math.round(relic.perfectWindowBonusMs * scale)
+        : 0,
+    cursedBonusMult: Number((1 + (relic.cursedBonusMult - 1) * scale).toFixed(3)),
+    bingoBonusMult: Number((1 + (relic.bingoBonusMult - 1) * scale).toFixed(3)),
+    startManaBonus:
+      relic.startManaBonus > 0 ? relic.startManaBonus + extraSteps * 3 : extraSteps * 2,
+  };
+}
+
+export function getActiveRelicBonuses(
+  relicIds?: RelicId[],
+  relicLevels?: Partial<Record<RelicId, number>>
+): ActiveRelicBonuses {
   const ids = Array.isArray(relicIds) ? relicIds : [];
   const bonuses: ActiveRelicBonuses = {
     manaSpeedMult: 1,
@@ -297,13 +352,15 @@ export function getActiveRelicBonuses(relicIds?: RelicId[]): ActiveRelicBonuses 
   for (const id of ids) {
     const relic = MYTHIC_RELICS.find((r) => r.id === id);
     if (!relic) continue;
-    bonuses.manaSpeedMult += relic.manaSpeedMult - 1;
-    bonuses.passiveManaPerSec += relic.passiveManaPerSec;
-    bonuses.scoreBonusMult += relic.scoreBonusMult - 1;
-    bonuses.perfectWindowBonusMs += relic.perfectWindowBonusMs;
-    bonuses.cursedBonusMult += relic.cursedBonusMult - 1;
-    bonuses.bingoBonusMult += relic.bingoBonusMult - 1;
-    bonuses.startManaBonus += relic.startManaBonus;
+    const lvl = getRelicLevel(id, relicLevels);
+    const scaled = getRelicStatsAtLevel(relic, lvl);
+    bonuses.manaSpeedMult += scaled.manaSpeedMult - 1;
+    bonuses.passiveManaPerSec += scaled.passiveManaPerSec;
+    bonuses.scoreBonusMult += scaled.scoreBonusMult - 1;
+    bonuses.perfectWindowBonusMs += scaled.perfectWindowBonusMs;
+    bonuses.cursedBonusMult += scaled.cursedBonusMult - 1;
+    bonuses.bingoBonusMult += scaled.bingoBonusMult - 1;
+    bonuses.startManaBonus += scaled.startManaBonus;
   }
 
   return bonuses;
@@ -370,6 +427,249 @@ export function generateBingoCard(): BingoCell[][] {
     grid.push(rowCells);
   }
   return grid;
+}
+
+export const DAUB_STAMPS: DaubStampMeta[] = [
+  {
+    id: 'classic',
+    name: 'Gema Real',
+    symbol: '✦',
+    minWins: 0,
+    rankTitle: 'Escudero',
+  },
+  {
+    id: 'swords',
+    name: 'Espadas Cruzadas',
+    symbol: '⚔️',
+    minWins: 0,
+    rankTitle: 'Escudero',
+  },
+  {
+    id: 'crown',
+    name: 'Corona Real',
+    symbol: '👑',
+    minWins: 3,
+    rankTitle: 'Caballero',
+  },
+  {
+    id: 'chalice',
+    name: 'Cáliz Sagrado',
+    symbol: '🏆',
+    minWins: 7,
+    rankTitle: 'Barón',
+  },
+  {
+    id: 'dragon',
+    name: 'Fuego de Dragón',
+    symbol: '🐉',
+    minWins: 12,
+    rankTitle: 'Duque',
+  },
+];
+
+export function getNobilityRank(wins: number): {
+  title: string;
+  color: string;
+  nextTitle: string | null;
+  nextWins: number | null;
+} {
+  if (wins >= 20) {
+    return { title: 'Rey del Bingo', color: 'text-amber-300', nextTitle: null, nextWins: null };
+  }
+  if (wins >= 12) {
+    return { title: 'Duque', color: 'text-violet-300', nextTitle: 'Rey del Bingo', nextWins: 20 };
+  }
+  if (wins >= 7) {
+    return { title: 'Barón', color: 'text-cyan-300', nextTitle: 'Duque', nextWins: 12 };
+  }
+  if (wins >= 3) {
+    return { title: 'Caballero', color: 'text-emerald-300', nextTitle: 'Barón', nextWins: 7 };
+  }
+  return { title: 'Escudero', color: 'text-stone-200', nextTitle: 'Caballero', nextWins: 3 };
+}
+
+export const CAMPAIGN_BOSSES: CampaignBoss[] = [
+  {
+    stage: 1,
+    id: 'boss_iron',
+    name: 'Sir Cedric de Hierro',
+    title: 'I · Guardián del Puente',
+    avatarId: 'bolt',
+    trophies: 1120,
+    league: 'Acero',
+    skillFactor: 0.62,
+    arenaMode: 'classic',
+    ruleLabel: '+15⚡ maná inicial de cortesía',
+    startManaBonus: 15,
+    attackFreqMult: 0.85,
+    goldMult: 1,
+    rewardCoins: 200,
+    rewardTrophies: 25,
+    rewardTokens: 1,
+  },
+  {
+    stage: 2,
+    id: 'boss_frost',
+    name: 'Lady Lyra de Escarcha',
+    title: 'II · Dama del Norte',
+    avatarId: 'star',
+    trophies: 1360,
+    league: 'Plata',
+    skillFactor: 0.7,
+    arenaMode: 'classic',
+    ruleLabel: 'Invoca ventiscas frecuentes',
+    startManaBonus: 5,
+    attackFreqMult: 1.35,
+    goldMult: 1.15,
+    rewardCoins: 300,
+    rewardTrophies: 35,
+    rewardTokens: 1,
+  },
+  {
+    stage: 3,
+    id: 'boss_drako',
+    name: 'Barón Drako Carmesí',
+    title: 'III · Señor del Bastión',
+    avatarId: 'flame',
+    trophies: 1590,
+    league: 'Oro',
+    skillFactor: 0.76,
+    arenaMode: 'mirror',
+    ruleLabel: 'Espejo Arcano · +35% oro de victoria',
+    startManaBonus: 0,
+    attackFreqMult: 1.2,
+    goldMult: 1.35,
+    rewardCoins: 420,
+    rewardTrophies: 45,
+    rewardTokens: 2,
+  },
+  {
+    stage: 4,
+    id: 'boss_aurelia',
+    name: 'Duquesa Aurelia',
+    title: 'IV · Maestra Relámpago',
+    avatarId: 'gem',
+    trophies: 1820,
+    league: 'Mithril',
+    skillFactor: 0.82,
+    arenaMode: 'turbo',
+    ruleLabel: 'Asedio Relámpago · Escudos veloces',
+    startManaBonus: 10,
+    attackFreqMult: 1.35,
+    goldMult: 1.5,
+    rewardCoins: 560,
+    rewardTrophies: 60,
+    rewardTokens: 2,
+  },
+  {
+    stage: 5,
+    id: 'boss_emperor',
+    name: 'Rey Emperador Valerio',
+    title: 'V · Trono Supremo',
+    avatarId: 'crown',
+    trophies: 2200,
+    league: 'Leyenda',
+    skillFactor: 0.88,
+    arenaMode: 'classic',
+    ruleLabel: 'Gran Final · Doble botín de corona',
+    startManaBonus: 10,
+    attackFreqMult: 1.45,
+    goldMult: 2,
+    rewardCoins: 900,
+    rewardTrophies: 110,
+    rewardTokens: 3,
+  },
+];
+
+export const DAILY_BLESSINGS: DailyBlessing[] = [
+  {
+    id: 'mana_storm',
+    name: 'Tormenta de Maná',
+    effectDesc: '+35% carga de maná y +0.8⚡/s pasivo',
+    manaSpeedMult: 1.35,
+    passiveManaPerSec: 0.8,
+    scoreMult: 1,
+    goldMult: 1,
+    perfectWindowBonusMs: 0,
+    startManaBonus: 0,
+    bingoMult: 1,
+  },
+  {
+    id: 'gold_fever',
+    name: 'Fiebre del Oro',
+    effectDesc: '+60% oro en victorias y cofres',
+    manaSpeedMult: 1,
+    passiveManaPerSec: 0,
+    scoreMult: 1,
+    goldMult: 1.6,
+    perfectWindowBonusMs: 0,
+    startManaBonus: 0,
+    bingoMult: 1,
+  },
+  {
+    id: 'point_rain',
+    name: 'Gloria Real',
+    effectDesc: '+20% puntos en cada acierto',
+    manaSpeedMult: 1,
+    passiveManaPerSec: 0,
+    scoreMult: 1.2,
+    goldMult: 1,
+    perfectWindowBonusMs: 0,
+    startManaBonus: 0,
+    bingoMult: 1.1,
+  },
+  {
+    id: 'oracle_grace',
+    name: 'Gracia del Oráculo',
+    effectDesc: '+450ms ventana para ¡PERFECTO!',
+    manaSpeedMult: 1.1,
+    passiveManaPerSec: 0,
+    scoreMult: 1,
+    goldMult: 1,
+    perfectWindowBonusMs: 450,
+    startManaBonus: 0,
+    bingoMult: 1,
+  },
+  {
+    id: 'phoenix_fire',
+    name: 'Fuego del Fénix',
+    effectDesc: '+15⚡ maná inicial y +15% en Bingos',
+    manaSpeedMult: 1.1,
+    passiveManaPerSec: 0.4,
+    scoreMult: 1,
+    goldMult: 1.15,
+    perfectWindowBonusMs: 0,
+    startManaBonus: 15,
+    bingoMult: 1.15,
+  },
+];
+
+export function getDailyKingdomBlessing(dateStr: string = getTodayDateString()): DailyBlessing {
+  let hash = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash = (hash * 33 + dateStr.charCodeAt(i)) >>> 0;
+  }
+  return DAILY_BLESSINGS[hash % DAILY_BLESSINGS.length];
+}
+
+export const BATTLE_EMOTES: string[] = [
+  '👑 ¡Por la Corona!',
+  '⚔️ ¡Buena jugada!',
+  '❄️ ¡Prueba el hielo!',
+  '🛡️ ¡Égida firme!',
+];
+
+export function blessTreasureCells(card: BingoCell[][], count: number = 2): BingoCell[][] {
+  const candidates = card
+    .flat()
+    .filter((c) => !c.isFree && !c.marked && !c.isTreasure);
+  const picked = shuffle(candidates).slice(0, count);
+  const pickedKeys = new Set(picked.map((c) => `${c.row}-${c.col}`));
+  return card.map((row) =>
+    row.map((cell) =>
+      pickedKeys.has(`${cell.row}-${cell.col}`) ? { ...cell, isTreasure: true } : cell
+    )
+  );
 }
 
 export function cloneCard(card: BingoCell[][]): BingoCell[][] {
@@ -486,14 +786,52 @@ export function detectCompletedPatterns(card: BingoCell[][]): BingoPattern[] {
   return found;
 }
 
-export function isNearBingo(card: BingoCell[][]): boolean {
+export function getNearBingoCellKeys(card: BingoCell[][]): Set<string> {
+  const keys = new Set<string>();
+
+  // Rows
   for (let r = 0; r < 5; r++) {
-    if (card[r].filter((c) => c.marked).length === 4) return true;
+    const unmarked = card[r].filter((c) => !c.marked);
+    if (unmarked.length === 1) {
+      keys.add(`${unmarked[0].row}-${unmarked[0].col}`);
+    }
   }
+
+  // Columns
   for (let c = 0; c < 5; c++) {
-    if ([0, 1, 2, 3, 4].filter((r) => card[r][c].marked).length === 4) return true;
+    const colCells = [0, 1, 2, 3, 4].map((r) => card[r][c]);
+    const unmarked = colCells.filter((cell) => !cell.marked);
+    if (unmarked.length === 1) {
+      keys.add(`${unmarked[0].row}-${unmarked[0].col}`);
+    }
   }
-  return false;
+
+  // Main diagonal
+  const mainDiag = [0, 1, 2, 3, 4].map((i) => card[i][i]);
+  const unmarkedMain = mainDiag.filter((cell) => !cell.marked);
+  if (unmarkedMain.length === 1) {
+    keys.add(`${unmarkedMain[0].row}-${unmarkedMain[0].col}`);
+  }
+
+  // Anti diagonal
+  const antiDiag = [0, 1, 2, 3, 4].map((i) => card[i][4 - i]);
+  const unmarkedAnti = antiDiag.filter((cell) => !cell.marked);
+  if (unmarkedAnti.length === 1) {
+    keys.add(`${unmarkedAnti[0].row}-${unmarkedAnti[0].col}`);
+  }
+
+  // 4 Corners
+  const corners = [card[0][0], card[0][4], card[4][0], card[4][4]];
+  const unmarkedCorners = corners.filter((cell) => !cell.marked);
+  if (unmarkedCorners.length === 1) {
+    keys.add(`${unmarkedCorners[0].row}-${unmarkedCorners[0].col}`);
+  }
+
+  return keys;
+}
+
+export function isNearBingo(card: BingoCell[][]): boolean {
+  return getNearBingoCellKeys(card).size > 0;
 }
 
 export function getLeagueInfo(trophies: number): { name: string; color: string } {
@@ -512,12 +850,147 @@ export function getTodayDateString(): string {
   return `${y}-${m}-${day}`;
 }
 
+const DAILY_QUEST_TEMPLATES: Omit<DailyQuestItem, 'progress' | 'claimed'>[] = [
+  {
+    id: 'q_perfect',
+    title: 'Precisión Real',
+    description: 'Logra 6 aciertos ¡PERFECTO! en combate',
+    metric: 'perfect_daubs',
+    target: 6,
+    rewardCoins: 280,
+    rewardTokens: 1,
+    rewardWarPoints: 90,
+  },
+  {
+    id: 'q_spells',
+    title: 'Maestro del Grimorio',
+    description: 'Lanza 4 hechizos tácticos en batalla',
+    metric: 'spells_cast',
+    target: 4,
+    rewardCoins: 240,
+    rewardTokens: 1,
+    rewardWarPoints: 80,
+  },
+  {
+    id: 'q_bingos',
+    title: 'Heraldo del Bingo',
+    description: 'Canta 3 Bingos de cualquier patrón',
+    metric: 'bingos_claimed',
+    target: 3,
+    rewardCoins: 320,
+    rewardTokens: 2,
+    rewardWarPoints: 110,
+  },
+  {
+    id: 'q_diagonal',
+    title: 'Cruz del Conquistador',
+    description: 'Canta 1 Bingo en Diagonal o Patrón X',
+    metric: 'diagonal_bingos',
+    target: 1,
+    rewardCoins: 350,
+    rewardTokens: 2,
+    rewardWarPoints: 120,
+  },
+  {
+    id: 'q_cursed',
+    title: 'Purificador de Orbes',
+    description: 'Purifica 2 Orbes Malditos antes de expirar',
+    metric: 'cursed_purified',
+    target: 2,
+    rewardCoins: 300,
+    rewardTokens: 1,
+    rewardWarPoints: 100,
+  },
+  {
+    id: 'q_wins',
+    title: 'Campeón de la Arena',
+    description: 'Gana 2 duelos (vs IA o PvP en vivo)',
+    metric: 'matches_won',
+    target: 2,
+    rewardCoins: 420,
+    rewardTokens: 2,
+    rewardWarPoints: 150,
+  },
+  {
+    id: 'q_matches',
+    title: 'Guardia Constante',
+    description: 'Completa 3 partidas en cualquier arena',
+    metric: 'matches_played',
+    target: 3,
+    rewardCoins: 260,
+    rewardTokens: 1,
+    rewardWarPoints: 85,
+  },
+];
+
+export function ensureDailyQuests(
+  existing: DailyQuestsState | undefined,
+  dateStr: string = getTodayDateString()
+): DailyQuestsState {
+  if (existing && existing.date === dateStr && Array.isArray(existing.quests) && existing.quests.length === 3) {
+    return existing;
+  }
+
+  let hash = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash = (hash * 31 + dateStr.charCodeAt(i)) >>> 0;
+  }
+
+  const pool = [...DAILY_QUEST_TEMPLATES];
+  const picked: DailyQuestItem[] = [];
+  for (let i = 0; i < 3; i++) {
+    const idx = (hash + i * 3) % pool.length;
+    const tpl = pool.splice(idx, 1)[0];
+    picked.push({
+      ...tpl,
+      progress: 0,
+      claimed: false,
+    });
+  }
+
+  return {
+    date: dateStr,
+    quests: picked,
+  };
+}
+
+export function advanceDailyQuests(
+  state: DailyQuestsState | undefined,
+  increments: Partial<Record<DailyQuestMetric, number>>,
+  dateStr: string = getTodayDateString()
+): DailyQuestsState {
+  const current = ensureDailyQuests(state, dateStr);
+  return {
+    date: current.date,
+    quests: current.quests.map((q) => {
+      const add = increments[q.metric] || 0;
+      if (add <= 0 || q.claimed) return q;
+      return {
+        ...q,
+        progress: Math.min(q.target, q.progress + add),
+      };
+    }),
+  };
+}
+
 function generateClientId(): string {
   return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+export const DEFAULT_PLAYER_STATS: PlayerStats = {
+  totalPerfects: 0,
+  totalBingos: 0,
+  totalDaubs: 0,
+  totalTreasures: 0,
+  totalCoinsEarned: 0,
+  bestWinStreak: 0,
+  highestCombo: 0,
+};
+
 export function loadPlayerProfile(): PlayerProfile {
   const validRelicIds = new Set<RelicId>(['chalice', 'crown', 'hourglass', 'phoenix']);
+  const validStamps = new Set<DaubStampId>(['classic', 'swords', 'crown', 'chalice', 'dragon']);
+  const today = getTodayDateString();
   const defaults: PlayerProfile = {
     clientId: generateClientId(),
     name: 'Jugador Pro',
@@ -534,6 +1007,13 @@ export function loadPlayerProfile(): PlayerProfile {
     freePowerTokens: 2,
     loadout: ['wild', 'freeze', 'shield'],
     equippedRelics: ['chalice', 'crown'],
+    relicLevels: { chalice: 1, crown: 1, hourglass: 1, phoenix: 1 },
+    dailyQuests: ensureDailyQuests(undefined, today),
+    preferredCardCount: 1,
+    daubStamp: 'classic',
+    campaignStage: 0,
+    stats: { ...DEFAULT_PLAYER_STATS },
+    matchHistory: [],
   };
   try {
     const raw = localStorage.getItem('bingo75_profile');
@@ -555,6 +1035,25 @@ export function loadPlayerProfile(): PlayerProfile {
           : defaults.loadout,
       equippedRelics:
         parsedRelics && parsedRelics.length > 0 ? parsedRelics : defaults.equippedRelics,
+      relicLevels: {
+        chalice: 1,
+        crown: 1,
+        hourglass: 1,
+        phoenix: 1,
+        ...(parsed.relicLevels || {}),
+      },
+      dailyQuests: ensureDailyQuests(parsed.dailyQuests, today),
+      preferredCardCount: parsed.preferredCardCount === 2 ? 2 : 1,
+      daubStamp: validStamps.has(parsed.daubStamp) ? parsed.daubStamp : 'classic',
+      campaignStage:
+        typeof parsed.campaignStage === 'number'
+          ? Math.max(0, Math.min(5, Math.floor(parsed.campaignStage)))
+          : 0,
+      stats: {
+        ...DEFAULT_PLAYER_STATS,
+        ...(parsed.stats || {}),
+      },
+      matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory.slice(0, 12) : [],
     };
     return merged;
   } catch {

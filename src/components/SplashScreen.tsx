@@ -76,6 +76,7 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
   const handleEnter = () => {
     if (!assetsReady || exiting) return;
     soundEngine.playBingo();
+    soundEngine.startAmbientMusic();
     setExiting(true);
     setTimeout(() => {
       onEnter();

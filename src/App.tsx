@@ -25,17 +25,29 @@ import {
   Check,
   Skull,
   Swords,
+  Coins,
+  Hammer,
+  Music,
+  ScrollText,
+  Smartphone,
+  Crown,
+  Gem,
+  History,
 } from 'lucide-react';
 import {
   ArenaMode,
   BingoCell,
   BingoPattern,
   CalledBall,
+  CampaignBoss,
   ClanEmblemId,
   ClanWarState,
+  DailyQuestMetric,
   DailyRewardDay,
+  DaubStampId,
   FloatingScore,
   GamePhase,
+  MatchHistoryEntry,
   ParticleBurstEvent,
   PlayerProfile,
   PowerUpId,
@@ -46,31 +58,49 @@ import {
 import {
   ARENA_MODES,
   AVATARS,
+  CAMPAIGN_BOSSES,
   CLAN_EMBLEMS,
+  DAUB_STAMPS,
+  DEFAULT_PLAYER_STATS,
+  MAX_RELIC_LEVEL,
   MYTHIC_RELICS,
   POWERUP_CATALOG,
   RIVAL_POOL,
+  advanceDailyQuests,
+  blessTreasureCells,
   cloneCard,
   detectCompletedPatterns,
+  ensureDailyQuests,
   generateBallDeck,
   generateBingoCard,
   getActiveRelicBonuses,
+  getDailyKingdomBlessing,
   getLeagueInfo,
+  getNearBingoCellKeys,
+  getNobilityRank,
+  getRelicLevel,
+  getRelicStatsAtLevel,
+  getRelicUpgradeCost,
   getTodayDateString,
   isNearBingo,
   loadPlayerProfile,
   savePlayerProfile,
 } from './utils/bingoEngine';
 import { soundEngine } from './utils/sound';
+import { haptics } from './utils/haptics';
 import { GAME_ASSETS } from './utils/visualAssets';
 import { ParticleCanvas } from './components/ParticleCanvas';
 import { VictoryCelebrationCanvas } from './components/VictoryCelebrationCanvas';
 import { BingoCard } from './components/BingoCard';
 import { BingoBall3D } from './components/BingoBall3D';
+import { NextBallLinearBar, NextBallProgressRing } from './components/NextBallCountdown';
 import { RivalPanel } from './components/RivalPanel';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
+import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { ClanModal } from './components/ClanModal';
+import { CampaignModal } from './components/CampaignModal';
+import { RoyalChronicleModal } from './components/RoyalChronicleModal';
 import { SplashScreen } from './components/SplashScreen';
 
 interface RoundSummary {
@@ -89,11 +119,14 @@ interface RoundSummary {
   wasPvp: boolean;
   clanWarPointsEarned?: number;
   clanTag?: string;
+  treasureGoldEarned?: number;
+  bossClearedName?: string;
 }
 
 interface CursedAlert {
   number: number;
   letter: string;
+  cardIndex: number;
   expiresAt: number;
 }
 
@@ -111,11 +144,18 @@ const POWERUP_ICONS: Record<PowerUpId, React.ReactNode> = {
 export default function App() {
   const [profile, setProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(() =>
+    soundEngine.isMusicEnabled()
+  );
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
   const [showSplash, setShowSplash] = useState<boolean>(true);
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showDailyRewards, setShowDailyRewards] = useState(false);
+  const [showQuestsModal, setShowQuestsModal] = useState(false);
+  const [showCampaignModal, setShowCampaignModal] = useState(false);
+  const [showChronicleModal, setShowChronicleModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showClansModal, setShowClansModal] = useState(false);
 
@@ -130,7 +170,11 @@ export default function App() {
 
   // Lobby & Matchmaking config
   const [arenaMode, setArenaMode] = useState<ArenaMode>('classic');
+  const [cardCount, setCardCount] = useState<1 | 2>(() =>
+    profile.preferredCardCount === 2 ? 2 : 1
+  );
   const [useTurboStart, setUseTurboStart] = useState(false);
+  const [activeBoss, setActiveBoss] = useState<CampaignBoss | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
     const params = new URLSearchParams(window.location.search);
@@ -146,8 +190,14 @@ export default function App() {
   const [isPvpMatch, setIsPvpMatch] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Active Match State
-  const [playerCard, setPlayerCard] = useState<BingoCell[][]>(() => generateBingoCard());
+  // Active Match State (supports 1 or 2 cards)
+  const [playerCards, setPlayerCards] = useState<BingoCell[][][]>(() => [
+    generateBingoCard(),
+  ]);
+  const [activeCardIndex, setActiveCardIndex] = useState<number>(0);
+  const [matchBallIntervalMs, setMatchBallIntervalMs] = useState<number>(
+    ARENA_MODES.classic.ballIntervalMs
+  );
   const [ballDeck, setBallDeck] = useState<CalledBall[]>([]);
   const [calledBalls, setCalledBalls] = useState<CalledBall[]>([]);
   const [timeLeftSec, setTimeLeftSec] = useState<number>(90);
@@ -156,6 +206,9 @@ export default function App() {
   const [combo, setCombo] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(0);
   const [perfectDaubs, setPerfectDaubs] = useState<number>(0);
+  const [matchDaubsCount, setMatchDaubsCount] = useState<number>(0);
+  const [matchTreasuresFound, setMatchTreasuresFound] = useState<number>(0);
+  const [matchTreasureGold, setMatchTreasureGold] = useState<number>(0);
   const [claimedPatterns, setClaimedPatterns] = useState<BingoPattern[]>([]);
   const [wildMode, setWildMode] = useState<boolean>(false);
   const [scanUntil, setScanUntil] = useState<number>(0);
@@ -165,6 +218,8 @@ export default function App() {
   const [activeSkill, setActiveSkill] = useState<SkillChallenge | null>(null);
   const [cursedAlert, setCursedAlert] = useState<CursedAlert | null>(null);
   const [attackToast, setAttackToast] = useState<string | null>(null);
+  const [playerReaction, setPlayerReaction] = useState<string | null>(null);
+  const [rivalReaction, setRivalReaction] = useState<string | null>(null);
   const [rival, setRival] = useState<RivalState | null>(null);
   const [roundSummary, setRoundSummary] = useState<RoundSummary | null>(null);
 
@@ -180,6 +235,9 @@ export default function App() {
   const deckIndexRef = useRef<number>(0);
   const rivalClaimedIdsRef = useRef<Set<string>>(new Set());
   const matchEndedRef = useRef<boolean>(false);
+  const goldenHourNotifiedRef = useRef<boolean>(false);
+  const cardCountRef = useRef<1 | 2>(cardCount);
+  cardCountRef.current = cardCount;
   const latestMatchRef = useRef({
     score: 0,
     rival: null as RivalState | null,
@@ -203,6 +261,7 @@ export default function App() {
   const todayStr = getTodayDateString();
   const hasUnclaimedDaily = profile.lastClaimDate !== todayStr;
   const activeArena = ARENA_MODES[arenaMode];
+  const dailyBlessing = useMemo(() => getDailyKingdomBlessing(todayStr), [todayStr]);
   const equippedRelicIds = useMemo<RelicId[]>(
     () =>
       profile.equippedRelics && profile.equippedRelics.length > 0
@@ -211,8 +270,32 @@ export default function App() {
     [profile.equippedRelics]
   );
   const relicBonuses = useMemo(
-    () => getActiveRelicBonuses(equippedRelicIds),
-    [equippedRelicIds]
+    () => getActiveRelicBonuses(equippedRelicIds, profile.relicLevels),
+    [equippedRelicIds, profile.relicLevels]
+  );
+  const effectiveManaSpeedMult =
+    relicBonuses.manaSpeedMult * dailyBlessing.manaSpeedMult;
+  const effectivePassiveMana =
+    relicBonuses.passiveManaPerSec + dailyBlessing.passiveManaPerSec;
+  const effectiveScoreMult =
+    relicBonuses.scoreBonusMult * dailyBlessing.scoreMult;
+  const effectivePerfectBonusMs =
+    relicBonuses.perfectWindowBonusMs + dailyBlessing.perfectWindowBonusMs;
+  const effectiveBingoMult =
+    relicBonuses.bingoBonusMult * dailyBlessing.bingoMult;
+  const effectiveStartMana =
+    relicBonuses.startManaBonus +
+    dailyBlessing.startManaBonus +
+    (activeBoss?.startManaBonus ?? 0);
+  const effectiveGoldMult =
+    dailyBlessing.goldMult * (activeBoss?.goldMult ?? 1);
+  const dailyQuestsState = useMemo(
+    () => ensureDailyQuests(profile.dailyQuests, todayStr),
+    [profile.dailyQuests, todayStr]
+  );
+  const readyQuestsCount = useMemo(
+    () => dailyQuestsState.quests.filter((q) => !q.claimed && q.progress >= q.target).length,
+    [dailyQuestsState]
   );
 
   const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
@@ -222,6 +305,17 @@ export default function App() {
       return next;
     });
   }, []);
+
+  const trackQuestProgress = useCallback(
+    (increments: Partial<Record<DailyQuestMetric, number>>) => {
+      const dateStr = getTodayDateString();
+      updateProfile((prev) => ({
+        ...prev,
+        dailyQuests: advanceDailyQuests(prev.dailyQuests, increments, dateStr),
+      }));
+    },
+    [updateProfile]
+  );
 
   const syncProfileToServer = useCallback((p: PlayerProfile) => {
     fetch('/api/leaderboard', {
@@ -421,9 +515,9 @@ export default function App() {
   );
 
   const spawnCellParticles = useCallback(
-    (row: number, col: number, type: ParticleBurstEvent['type']) => {
+    (cardIndex: number, row: number, col: number, type: ParticleBurstEvent['type']) => {
       if (typeof document === 'undefined') return;
-      const el = document.querySelector(`[data-cell-key="${row}-${col}"]`);
+      const el = document.querySelector(`[data-cell-key="${cardIndex}-${row}-${col}"]`);
       if (!el) return;
       const rect = el.getBoundingClientRect();
       spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, type);
@@ -456,9 +550,12 @@ export default function App() {
   );
 
   const spawnFloatingText = useCallback(
-    (row: number, col: number, text: string, color: string) => {
+    (cardIndex: number, row: number, col: number, text: string, color: string) => {
       const id = nextIdRef.current++;
-      setFloatingScores((prev) => [...prev.slice(-10), { id, row, col, text, color }]);
+      setFloatingScores((prev) => [
+        ...prev.slice(-10),
+        { id, cardIndex, row, col, text, color },
+      ]);
       setTimeout(() => {
         setFloatingScores((prev) => prev.filter((f) => f.id !== id));
       }, 780);
@@ -479,25 +576,65 @@ export default function App() {
     return s;
   }, [calledBalls]);
 
-  const allCompletedPatterns = useMemo(
-    () => detectCompletedPatterns(playerCard),
-    [playerCard]
-  );
+  const allCompletedPatterns = useMemo(() => {
+    const isMulti = playerCards.length > 1;
+    const list: BingoPattern[] = [];
+    playerCards.forEach((card, cardIdx) => {
+      const patterns = detectCompletedPatterns(card);
+      patterns.forEach((p) => {
+        list.push({
+          ...p,
+          id: `c${cardIdx}-${p.id}`,
+          name: isMulti ? `${p.name} (C${cardIdx + 1})` : p.name,
+          cardIndex: cardIdx,
+        });
+      });
+    });
+    return list;
+  }, [playerCards]);
 
   const unclaimedPatterns = useMemo(() => {
     const claimedSet = new Set(claimedPatterns.map((p) => p.id));
     return allCompletedPatterns.filter((p) => !claimedSet.has(p.id));
   }, [allCompletedPatterns, claimedPatterns]);
 
-  const winningCellKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const p of claimedPatterns) {
-      for (const [r, c] of p.cells) {
-        keys.add(`${r}-${c}`);
+  const winningCellKeysPerCard = useMemo(() => {
+    return playerCards.map((_, cardIdx) => {
+      const keys = new Set<string>();
+      for (const p of claimedPatterns) {
+        if ((p.cardIndex ?? 0) !== cardIdx) continue;
+        for (const [r, c] of p.cells) {
+          keys.add(`${r}-${c}`);
+        }
       }
+      return keys;
+    });
+  }, [claimedPatterns, playerCards]);
+
+  const nearBingoCellKeysPerCard = useMemo(
+    () => playerCards.map((card) => getNearBingoCellKeys(card)),
+    [playerCards]
+  );
+
+  const nearBingoAnyCard = useMemo(
+    () => nearBingoCellKeysPerCard.some((s) => s.size > 0),
+    [nearBingoCellKeysPerCard]
+  );
+
+  // Adaptive medieval soundtrack intensity
+  useEffect(() => {
+    if (phase !== 'PLAYING') {
+      soundEngine.setMusicIntensity('lobby');
+    } else if (timeLeftSec <= 20 || nearBingoAnyCard) {
+      soundEngine.setMusicIntensity('tension');
+    } else {
+      soundEngine.setMusicIntensity('battle');
     }
-    return keys;
-  }, [claimedPatterns]);
+  }, [nearBingoAnyCard, phase, timeLeftSec]);
+
+  useEffect(() => {
+    return () => soundEngine.stopAmbientMusic();
+  }, []);
 
   // Apply an incoming counter-attack (ink or freeze) to player's board
   const applyIncomingAttackToPlayer = useCallback(
@@ -505,6 +642,7 @@ export default function App() {
       const now = Date.now();
       if (now < latestMatchRef.current.shieldUntil) {
         soundEngine.playShieldBlock();
+        haptics.spell();
         showToast(`¡Égida de Hierro bloqueó el hechizo de ${fromName}!`);
         if (latestMatchRef.current.isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
           wsRef.current.send(JSON.stringify({ type: 'shield_block', attackType }));
@@ -513,35 +651,48 @@ export default function App() {
       }
 
       soundEngine.playIncomingAttack();
+      haptics.incomingAttack();
       if (attackType === 'ink') {
         showToast(`¡${fromName} arrojó Brea Maldita! Toca para limpiar`);
-        setPlayerCard((prev) => {
-          const candidates = prev.flat().filter((c) => !c.isFree && !c.marked && !(c.inkHitsLeft || 0));
-          const targets = new Set<string>();
-          for (let i = 0; i < Math.min(3, candidates.length); i++) {
-            const pick = candidates[Math.floor(Math.random() * candidates.length)];
-            targets.add(`${pick.row}-${pick.col}`);
-          }
-          return prev.map((r) =>
-            r.map((c) =>
-              targets.has(`${c.row}-${c.col}`) ? { ...c, inkHitsLeft: 2 } : c
-            )
-          );
+        setPlayerCards((prevCards) => {
+          const targetIdx = Math.floor(Math.random() * prevCards.length);
+          return prevCards.map((card, idx) => {
+            if (idx !== targetIdx) return card;
+            const candidates = card
+              .flat()
+              .filter((c) => !c.isFree && !c.marked && !(c.inkHitsLeft || 0));
+            const targets = new Set<string>();
+            for (let i = 0; i < Math.min(3, candidates.length); i++) {
+              const pick = candidates[Math.floor(Math.random() * candidates.length)];
+              targets.add(`${pick.row}-${pick.col}`);
+            }
+            return card.map((r) =>
+              r.map((c) =>
+                targets.has(`${c.row}-${c.col}`) ? { ...c, inkHitsLeft: 2 } : c
+              )
+            );
+          });
         });
       } else {
         showToast(`¡${fromName} lanzó Ventisca Rúnica! Toca para romper el hielo`);
-        setPlayerCard((prev) => {
-          const candidates = prev.flat().filter((c) => !c.isFree && !c.marked && !(c.iceHitsLeft || 0));
-          const targets = new Set<string>();
-          for (let i = 0; i < Math.min(4, candidates.length); i++) {
-            const pick = candidates[Math.floor(Math.random() * candidates.length)];
-            targets.add(`${pick.row}-${pick.col}`);
-          }
-          return prev.map((r) =>
-            r.map((c) =>
-              targets.has(`${c.row}-${c.col}`) ? { ...c, iceHitsLeft: 2 } : c
-            )
-          );
+        setPlayerCards((prevCards) => {
+          const targetIdx = Math.floor(Math.random() * prevCards.length);
+          return prevCards.map((card, idx) => {
+            if (idx !== targetIdx) return card;
+            const candidates = card
+              .flat()
+              .filter((c) => !c.isFree && !c.marked && !(c.iceHitsLeft || 0));
+            const targets = new Set<string>();
+            for (let i = 0; i < Math.min(4, candidates.length); i++) {
+              const pick = candidates[Math.floor(Math.random() * candidates.length)];
+              targets.add(`${pick.row}-${pick.col}`);
+            }
+            return card.map((r) =>
+              r.map((c) =>
+                targets.has(`${c.row}-${c.col}`) ? { ...c, iceHitsLeft: 2 } : c
+              )
+            );
+          });
         });
       }
     },
@@ -550,55 +701,74 @@ export default function App() {
 
   // Trigger a skill shot or cursed ball alert when a ball arrives
   const handleNewBallEvents = useCallback(
-    (ball: CalledBall, ballCount: number, currentCard: BingoCell[][]) => {
+    (ball: CalledBall, ballCount: number, currentCards: BingoCell[][][]) => {
       const now = Date.now();
       soundEngine.playBallDrop(Boolean(ball.isCursed));
 
-      // Check Cursed Ball on player's card
+      // Check Cursed Ball across player's cards
       if (ball.isCursed) {
-        const matchCell = currentCard.flat().find((c) => c.number === ball.number && !c.marked);
-        if (matchCell) {
-          setCursedAlert({
-            number: ball.number,
-            letter: ball.letter,
-            expiresAt: now + 3000,
-          });
+        for (let cardIdx = 0; cardIdx < currentCards.length; cardIdx++) {
+          const matchCell = currentCards[cardIdx]
+            .flat()
+            .find((c) => c.number === ball.number && !c.marked);
+          if (matchCell) {
+            setCursedAlert({
+              number: ball.number,
+              letter: ball.letter,
+              cardIndex: cardIdx,
+              expiresAt: now + 4200,
+            });
+            break;
+          }
         }
       }
 
       // Every 6 balls, trigger a Skill Challenge
       if (ballCount % 6 === 0) {
-        const unmarked = currentCard.flat().filter((c) => !c.marked && !c.isFree);
-        if (unmarked.length > 0) {
+        const candidates: { cardIndex: number; cell: BingoCell }[] = [];
+        currentCards.forEach((card, cardIndex) => {
+          card.flat().forEach((c) => {
+            if (!c.marked && !c.isFree) candidates.push({ cardIndex, cell: c });
+          });
+        });
+        if (candidates.length > 0) {
           const isTapHighest = Math.random() < 0.5;
           if (isTapHighest) {
-            const highest = unmarked.reduce((best, cur) =>
-              cur.number > best.number ? cur : best
+            const highest = candidates.reduce((best, cur) =>
+              cur.cell.number > best.cell.number ? cur : best
             );
             setActiveSkill({
               id: nextIdRef.current++,
               type: 'TAP_HIGHEST',
               title: 'Desafío Relámpago',
-              instruction: 'Toca el número MÁS ALTO sin marcar',
-              targetRow: highest.row,
-              targetCol: highest.col,
+              instruction:
+                currentCards.length > 1
+                  ? `Cartón ${highest.cardIndex + 1}: toca el más alto`
+                  : 'Toca el número MÁS ALTO sin marcar',
+              cardIndex: highest.cardIndex,
+              targetRow: highest.cell.row,
+              targetCol: highest.cell.col,
               clicksRequired: 1,
               clicksDone: 0,
-              expiresAt: now + 5500,
+              expiresAt: now + 6500,
               rewardText: '+250 pts · +30⚡',
             });
           } else {
-            const target = unmarked[Math.floor(Math.random() * unmarked.length)];
+            const target = candidates[Math.floor(Math.random() * candidates.length)];
             setActiveSkill({
               id: nextIdRef.current++,
               type: 'RAPID_CHARGE',
               title: 'Reflejo Dorado',
-              instruction: `Pulsa ${target.letter}-${target.number} 3 veces`,
-              targetRow: target.row,
-              targetCol: target.col,
+              instruction:
+                currentCards.length > 1
+                  ? `C${target.cardIndex + 1}: pulsa ${target.cell.letter}-${target.cell.number} 3 veces`
+                  : `Pulsa ${target.cell.letter}-${target.cell.number} 3 veces`,
+              cardIndex: target.cardIndex,
+              targetRow: target.cell.row,
+              targetCol: target.cell.col,
               clicksRequired: 3,
               clicksDone: 0,
-              expiresAt: now + 4500,
+              expiresAt: now + 5500,
               rewardText: '+250 pts · +35⚡',
             });
           }
@@ -623,18 +793,26 @@ export default function App() {
 
       const draw = finalPlayerScore === finalRival.score;
       const won = finalPlayerScore > finalRival.score;
+      const bossWon = Boolean(activeBoss && won);
 
-      const trophyDelta = draw
+      const baseTrophyDelta = draw
         ? 5
         : won
         ? (wasPvp ? 40 : 28) + Math.min(profile.winStreak * 4, 20)
         : -12;
-      const coinsEarned = won
+      const trophyDelta =
+        baseTrophyDelta + (bossWon && activeBoss ? activeBoss.rewardTrophies : 0);
+
+      const baseCoins = won
         ? (wasPvp ? 260 : 180) + finalPatterns.length * 40
         : draw
         ? 95
         : 55;
-      const xpEarned = won ? 140 : 60;
+      const coinsEarned =
+        Math.round(baseCoins * effectiveGoldMult) +
+        (bossWon && activeBoss ? activeBoss.rewardCoins : 0);
+      const bossTokens = bossWon && activeBoss ? activeBoss.rewardTokens : 0;
+      const xpEarned = (won ? 140 : 60) + (bossWon ? 80 : 0);
 
       if (won) soundEngine.playVictory();
       else soundEngine.playDefeat();
@@ -643,16 +821,57 @@ export default function App() {
         spawnParticles(window.innerWidth * 0.5, window.innerHeight * 0.35, 'bingo');
       }
 
+      const historyEntry: MatchHistoryEntry = {
+        id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        playedAt: Date.now(),
+        opponentName: finalRival.profile.name,
+        arenaName: activeArena.name,
+        playerScore: finalPlayerScore,
+        rivalScore: finalRival.score,
+        won,
+        draw,
+        bingosCount: finalPatterns.length,
+        perfects: finalPerfects,
+        wasPvp,
+        bossStage: activeBoss?.stage,
+      };
+
       setProfile((prev) => {
+        const prevStats = prev.stats || DEFAULT_PLAYER_STATS;
+        const nextWinStreak = won ? prev.winStreak + 1 : 0;
         const next: PlayerProfile = {
           ...prev,
           trophies: Math.max(0, prev.trophies + trophyDelta),
           coins: prev.coins + coinsEarned,
           xp: prev.xp + xpEarned,
+          freePowerTokens: prev.freePowerTokens + bossTokens,
           bestScore: Math.max(prev.bestScore, finalPlayerScore),
           wins: won ? prev.wins + 1 : prev.wins,
           gamesPlayed: prev.gamesPlayed + 1,
-          winStreak: won ? prev.winStreak + 1 : 0,
+          winStreak: nextWinStreak,
+          campaignStage:
+            bossWon && activeBoss
+              ? Math.max(prev.campaignStage ?? 0, activeBoss.stage)
+              : prev.campaignStage ?? 0,
+          stats: {
+            totalPerfects: prevStats.totalPerfects + finalPerfects,
+            totalBingos: prevStats.totalBingos + finalPatterns.length,
+            totalDaubs: prevStats.totalDaubs + matchDaubsCount,
+            totalTreasures: prevStats.totalTreasures + matchTreasuresFound,
+            totalCoinsEarned:
+              prevStats.totalCoinsEarned + coinsEarned + matchTreasureGold,
+            bestWinStreak: Math.max(prevStats.bestWinStreak, nextWinStreak),
+            highestCombo: Math.max(prevStats.highestCombo, finalMaxCombo),
+          },
+          matchHistory: [historyEntry, ...(prev.matchHistory || [])].slice(0, 12),
+          dailyQuests: advanceDailyQuests(
+            prev.dailyQuests,
+            {
+              matches_played: 1,
+              matches_won: won ? 1 : 0,
+            },
+            getTodayDateString()
+          ),
         };
         savePlayerProfile(next);
         syncProfileToServer(next);
@@ -665,7 +884,7 @@ export default function App() {
         : undefined;
       const clanWarPointsEarned = activeClan
         ? won
-          ? (wasPvp ? 220 : 180) + finalPatterns.length * 35
+          ? (wasPvp ? 220 : 180) + finalPatterns.length * 35 + (bossWon ? 90 : 0)
           : draw
           ? 100
           : 65
@@ -714,12 +933,20 @@ export default function App() {
         wasPvp,
         clanWarPointsEarned,
         clanTag: activeClan?.tag,
+        treasureGoldEarned: matchTreasureGold > 0 ? matchTreasureGold : undefined,
+        bossClearedName: bossWon && activeBoss ? activeBoss.name : undefined,
       });
       setPhase('ROUND_OVER');
     },
     [
+      activeArena.name,
+      activeBoss,
       clanWarState.clans,
       clanWarState.playerClanId,
+      effectiveGoldMult,
+      matchDaubsCount,
+      matchTreasureGold,
+      matchTreasuresFound,
       profile.avatarId,
       profile.clanId,
       profile.clientId,
@@ -793,6 +1020,7 @@ export default function App() {
         } else if (msg.type === 'match_start') {
           const mode = (msg.arenaMode as ArenaMode) || arenaMode;
           setArenaMode(mode);
+          setActiveBoss(null);
           const startWithBoost = useTurboStart && profile.freePowerTokens > 0;
           if (startWithBoost) {
             updateProfile((prev) => ({
@@ -801,9 +1029,17 @@ export default function App() {
             }));
           }
 
-          const myCard = msg.mirrorCard
-            ? cloneCard(msg.mirrorCard as BingoCell[][])
-            : generateBingoCard();
+          const myCard = blessTreasureCells(
+            msg.mirrorCard
+              ? cloneCard(msg.mirrorCard as BingoCell[][])
+              : generateBingoCard(),
+            2
+          );
+          const desiredCards = cardCountRef.current;
+          const myCards =
+            desiredCards === 2
+              ? [myCard, blessTreasureCells(generateBingoCard(), 2)]
+              : [myCard];
           const oppData = msg.opponent as {
             name: string;
             avatarId: string;
@@ -812,17 +1048,27 @@ export default function App() {
           const firstBall = msg.firstBall as CalledBall;
 
           matchEndedRef.current = false;
+          goldenHourNotifiedRef.current = false;
           setIsPvpMatch(true);
-          setPlayerCard(myCard);
+          setPlayerCards(myCards);
+          setActiveCardIndex(0);
+          setMatchBallIntervalMs(
+            Number(msg.ballIntervalMs) || ARENA_MODES[mode].ballIntervalMs
+          );
           setCalledBalls([firstBall]);
           setTimeLeftSec(Number(msg.durationSec) || ARENA_MODES[mode].durationSec);
           setScore(0);
           setEnergy(
-            Math.min(100, (startWithBoost ? 75 : 30) + relicBonuses.startManaBonus)
+            Math.min(100, (startWithBoost ? 75 : 30) + effectiveStartMana)
           );
           setCombo(0);
           setMaxCombo(0);
           setPerfectDaubs(0);
+          setMatchDaubsCount(0);
+          setMatchTreasuresFound(0);
+          setMatchTreasureGold(0);
+          setPlayerReaction(null);
+          setRivalReaction(null);
           setClaimedPatterns([]);
           setWildMode(false);
           setScanUntil(0);
@@ -851,14 +1097,14 @@ export default function App() {
             isHumanPvp: true,
           });
           setPhase('PLAYING');
-          handleNewBallEvents(firstBall, 1, myCard);
+          handleNewBallEvents(firstBall, 1, myCards);
         } else if (msg.type === 'ball_drop') {
           const ball = msg.ball as CalledBall;
           setCalledBalls((prev) => {
             const next = [ball, ...prev];
-            setPlayerCard((curCard) => {
-              handleNewBallEvents(ball, next.length, curCard);
-              return curCard;
+            setPlayerCards((curCards) => {
+              handleNewBallEvents(ball, next.length, curCards);
+              return curCards;
             });
             return next;
           });
@@ -887,7 +1133,28 @@ export default function App() {
           const oppName = latestMatchRef.current.rival?.profile.name || 'Rival';
           applyIncomingAttackToPlayer(attackType, oppName);
         } else if (msg.type === 'opponent_shielded') {
+          const impactNow = Date.now();
+          setRival((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  shieldedUntil: impactNow + 6000,
+                  shieldImpactAt: impactNow,
+                  lastActionText: '¡Bloqueó con Égida!',
+                }
+              : prev
+          );
+          soundEngine.playShieldBlock();
           showToast('¡El rival bloqueó tu ataque con su Égida de Hierro!');
+        } else if (msg.type === 'opponent_emote') {
+          const emoteText = String(msg.text || '').slice(0, 48);
+          if (emoteText) {
+            soundEngine.playGrimoireEquip();
+            setRivalReaction(emoteText);
+            setTimeout(() => {
+              setRivalReaction((cur) => (cur === emoteText ? null : cur));
+            }, 2800);
+          }
         } else if (msg.type === 'match_ended') {
           const snap = latestMatchRef.current;
           if (snap.rival && !matchEndedRef.current) {
@@ -928,6 +1195,7 @@ export default function App() {
       applyIncomingAttackToPlayer,
       arenaMode,
       closeSocket,
+      effectiveStartMana,
       finishMatch,
       handleNewBallEvents,
       profile.avatarId,
@@ -935,79 +1203,123 @@ export default function App() {
       profile.freePowerTokens,
       profile.name,
       profile.trophies,
-      relicBonuses.startManaBonus,
       showToast,
       updateProfile,
       useTurboStart,
     ]
   );
 
-  // Start Solo / AI Battle
-  const startBotBattle = useCallback(() => {
-    closeSocket();
-    const pickedRival = RIVAL_POOL[Math.floor(Math.random() * RIVAL_POOL.length)];
-    const startWithBoost = useTurboStart && profile.freePowerTokens > 0;
-    if (startWithBoost) {
-      updateProfile((prev) => ({
-        ...prev,
-        freePowerTokens: Math.max(0, prev.freePowerTokens - 1),
-      }));
-    }
+  // Start Solo / AI Battle or Campaign Boss Duel
+  const launchAiDuel = useCallback(
+    (boss: CampaignBoss | null) => {
+      closeSocket();
+      const chosenMode = boss ? boss.arenaMode : arenaMode;
+      if (boss) setArenaMode(boss.arenaMode);
+      setActiveBoss(boss);
+      setShowCampaignModal(false);
 
-    const freshCard = generateBingoCard();
-    const rivalCard =
-      arenaMode === 'mirror' ? cloneCard(freshCard) : generateBingoCard();
-    const freshDeck = generateBallDeck();
+      const arenaCfg = ARENA_MODES[chosenMode];
+      const pickedRival = boss
+        ? {
+            name: boss.name,
+            avatarId: boss.avatarId,
+            trophies: boss.trophies,
+            league: boss.league,
+            skillFactor: boss.skillFactor,
+          }
+        : RIVAL_POOL[Math.floor(Math.random() * RIVAL_POOL.length)];
 
-    deckIndexRef.current = 0;
-    rivalClaimedIdsRef.current = new Set();
-    matchEndedRef.current = false;
+      const startWithBoost = useTurboStart && profile.freePowerTokens > 0;
+      if (startWithBoost) {
+        updateProfile((prev) => ({
+          ...prev,
+          freePowerTokens: Math.max(0, prev.freePowerTokens - 1),
+        }));
+      }
 
-    setIsPvpMatch(false);
-    setPlayerCard(freshCard);
-    setBallDeck(freshDeck);
-    setCalledBalls([]);
-    setTimeLeftSec(activeArena.durationSec);
-    setScore(0);
-    setEnergy(
-      Math.min(100, (startWithBoost ? 75 : 30) + relicBonuses.startManaBonus)
-    );
-    setCombo(0);
-    setMaxCombo(0);
-    setPerfectDaubs(0);
-    setClaimedPatterns([]);
-    setWildMode(false);
-    setScanUntil(0);
-    setDoubleUntil(0);
-    setShieldUntil(0);
-    setLockedUntil(0);
-    setActiveSkill(null);
-    setCursedAlert(null);
-    setRoundSummary(null);
-    setBingoBurstKey(0);
-    setRival({
-      profile: pickedRival,
-      card: rivalCard,
-      score: 0,
-      bingosClaimed: 0,
-      frozenUntil: 0,
-      inkedUntil: 0,
-      shieldedUntil: 0,
-      lastActionText: 'Preparando cartón...',
-      nearBingo: false,
-      isHumanPvp: false,
-    });
+      const rawBaseCard = generateBingoCard();
+      const rivalCard =
+        chosenMode === 'mirror' ? cloneCard(rawBaseCard) : generateBingoCard();
+      const myPrimary = blessTreasureCells(rawBaseCard, 2);
+      const myCards =
+        cardCount === 2
+          ? [myPrimary, blessTreasureCells(generateBingoCard(), 2)]
+          : [myPrimary];
+      const freshDeck = generateBallDeck();
 
-    setPhase('MATCHMAKING');
-  }, [
-    activeArena.durationSec,
-    arenaMode,
-    closeSocket,
-    profile.freePowerTokens,
-    relicBonuses.startManaBonus,
-    updateProfile,
-    useTurboStart,
-  ]);
+      deckIndexRef.current = 0;
+      rivalClaimedIdsRef.current = new Set();
+      matchEndedRef.current = false;
+      goldenHourNotifiedRef.current = false;
+
+      const bossManaBonus = boss?.startManaBonus ?? 0;
+      setIsPvpMatch(false);
+      setPlayerCards(myCards);
+      setActiveCardIndex(0);
+      setMatchBallIntervalMs(arenaCfg.ballIntervalMs);
+      setBallDeck(freshDeck);
+      setCalledBalls([]);
+      setTimeLeftSec(arenaCfg.durationSec);
+      setScore(0);
+      setEnergy(
+        Math.min(
+          100,
+          (startWithBoost ? 75 : 30) +
+            relicBonuses.startManaBonus +
+            dailyBlessing.startManaBonus +
+            bossManaBonus
+        )
+      );
+      setCombo(0);
+      setMaxCombo(0);
+      setPerfectDaubs(0);
+      setMatchDaubsCount(0);
+      setMatchTreasuresFound(0);
+      setMatchTreasureGold(0);
+      setPlayerReaction(null);
+      setRivalReaction(null);
+      setClaimedPatterns([]);
+      setWildMode(false);
+      setScanUntil(0);
+      setDoubleUntil(0);
+      setShieldUntil(0);
+      setLockedUntil(0);
+      setActiveSkill(null);
+      setCursedAlert(null);
+      setRoundSummary(null);
+      setBingoBurstKey(0);
+      setRival({
+        profile: pickedRival,
+        card: rivalCard,
+        score: 0,
+        bingosClaimed: 0,
+        frozenUntil: 0,
+        inkedUntil: 0,
+        shieldedUntil: 0,
+        lastActionText: boss ? boss.ruleLabel : 'Preparando cartón...',
+        nearBingo: false,
+        isHumanPvp: false,
+      });
+
+      setPhase('MATCHMAKING');
+    },
+    [
+      arenaMode,
+      cardCount,
+      closeSocket,
+      dailyBlessing.startManaBonus,
+      profile.freePowerTokens,
+      relicBonuses.startManaBonus,
+      updateProfile,
+      useTurboStart,
+    ]
+  );
+
+  const startBotBattle = useCallback(() => launchAiDuel(null), [launchAiDuel]);
+  const startCampaignBoss = useCallback(
+    (boss: CampaignBoss) => launchAiDuel(boss),
+    [launchAiDuel]
+  );
 
   // Auto-transition from MATCHMAKING -> PLAYING for Bot match
   useEffect(() => {
@@ -1017,12 +1329,12 @@ export default function App() {
         const first = { ...ballDeck[0], calledAt: Date.now() };
         deckIndexRef.current = 1;
         setCalledBalls([first]);
-        handleNewBallEvents(first, 1, playerCard);
+        handleNewBallEvents(first, 1, playerCards);
       }
       setPhase('PLAYING');
     }, 1050);
     return () => clearTimeout(t);
-  }, [ballDeck, handleNewBallEvents, phase, playerCard]);
+  }, [ballDeck, handleNewBallEvents, phase, playerCards]);
 
   // Master 500ms Clock for Expirations, Cursed Ball Penalty & Bot Match Timer
   useEffect(() => {
@@ -1059,16 +1371,31 @@ export default function App() {
     return () => clearInterval(secTimer);
   }, [isPvpMatch, phase]);
 
-  // Passive Mythic Relic Mana Regeneration (Bot and PvP matches)
+  // Passive Mythic Relic + Daily Blessing Mana Regeneration (Bot and PvP matches)
   useEffect(() => {
-    if (phase !== 'PLAYING' || relicBonuses.passiveManaPerSec <= 0) return;
+    if (phase !== 'PLAYING' || effectivePassiveMana <= 0) return;
     const manaTimer = setInterval(() => {
       setEnergy((en) =>
-        Math.min(100, Number((en + relicBonuses.passiveManaPerSec).toFixed(2)))
+        Math.min(100, Number((en + effectivePassiveMana).toFixed(2)))
       );
     }, 1000);
     return () => clearInterval(manaTimer);
-  }, [phase, relicBonuses.passiveManaPerSec]);
+  }, [effectivePassiveMana, phase]);
+
+  // Golden Hour Climax Alert (last 20 seconds -> 2x Points!)
+  useEffect(() => {
+    if (
+      phase === 'PLAYING' &&
+      timeLeftSec > 0 &&
+      timeLeftSec <= 20 &&
+      !goldenHourNotifiedRef.current
+    ) {
+      goldenHourNotifiedRef.current = true;
+      soundEngine.playSkillSuccess();
+      haptics.spell();
+      showToast('¡Hora Dorada! Últimos 20s con Puntos ×2');
+    }
+  }, [phase, showToast, timeLeftSec]);
 
   // End Bot Match on Time 0
   useEffect(() => {
@@ -1104,9 +1431,9 @@ export default function App() {
       deckIndexRef.current = idx + 1;
 
       setCalledBalls((prev) => [nextBall, ...prev]);
-      setPlayerCard((curCard) => {
-        handleNewBallEvents(nextBall, idx + 1, curCard);
-        return curCard;
+      setPlayerCards((curCards) => {
+        handleNewBallEvents(nextBall, idx + 1, curCards);
+        return curCards;
       });
     }, activeArena.ballIntervalMs);
 
@@ -1128,8 +1455,19 @@ export default function App() {
           return { ...prev, lastActionText: 'Limpiando tinta...' };
         }
 
-        // Occasional rival counter-attack (~7% per tick)
-        if (Math.random() < 0.07) {
+        // Occasional rival defensive shield (~4% per tick, scaled for bosses)
+        const freqScale = activeBoss?.attackFreqMult ?? 1;
+        let nextShieldedUntil = prev.shieldedUntil;
+        if (
+          now >= prev.shieldedUntil &&
+          now >= prev.frozenUntil &&
+          Math.random() < 0.04 * freqScale
+        ) {
+          nextShieldedUntil = now + 6000;
+        }
+
+        // Occasional rival counter-attack (~6% per tick, scaled for bosses)
+        if (Math.random() < 0.06 * freqScale) {
           const atk = Math.random() < 0.5 ? 'ink' : 'freeze';
           applyIncomingAttackToPlayer(atk, prev.profile.name);
         }
@@ -1142,8 +1480,16 @@ export default function App() {
             }
           }
         }
-        if (available.length === 0) return prev;
-        if (Math.random() > prev.profile.skillFactor) return prev;
+        if (available.length === 0) {
+          return nextShieldedUntil !== prev.shieldedUntil
+            ? { ...prev, shieldedUntil: nextShieldedUntil, lastActionText: 'Égida activada' }
+            : prev;
+        }
+        if (Math.random() > prev.profile.skillFactor) {
+          return nextShieldedUntil !== prev.shieldedUntil
+            ? { ...prev, shieldedUntil: nextShieldedUntil, lastActionText: 'Égida activada' }
+            : prev;
+        }
 
         const target = available[0];
         const nextCard = prev.card.map((r, rIdx) =>
@@ -1171,11 +1517,12 @@ export default function App() {
           card: nextCard,
           score: prev.score + addedScore,
           bingosClaimed: newBingos,
+          shieldedUntil: nextShieldedUntil,
           lastActionText: actionText,
           nearBingo: isNearBingo(nextCard),
         };
       });
-    }, 1150);
+    }, 1500);
 
     return () => clearInterval(rivalTimer);
   }, [applyIncomingAttackToPlayer, calledNumberSet, isPvpMatch, phase]);
@@ -1185,70 +1532,88 @@ export default function App() {
     if (phase !== 'PLAYING' || !isPvpMatch || wsRef.current?.readyState !== WebSocket.OPEN) {
       return;
     }
-    const markedGrid = playerCard.map((r) => r.map((c) => c.marked));
+    const primaryCard = playerCards[0];
+    const markedGrid = primaryCard.map((r) => r.map((c) => c.marked));
     wsRef.current.send(
       JSON.stringify({
         type: 'player_progress',
         score,
         bingosClaimed: claimedPatterns.length,
         markedGrid,
-        nearBingo: isNearBingo(playerCard),
+        nearBingo: playerCards.some((card) => isNearBingo(card)),
         lastActionText: `${claimedPatterns.length} Bingos`,
       })
     );
-  }, [claimedPatterns.length, isPvpMatch, phase, playerCard, score]);
+  }, [claimedPatterns.length, isPvpMatch, phase, playerCards, score]);
 
   // Cell Click Handler (Hazards Scrub -> Skill Challenge -> Wild -> Normal Daub)
   const handleCellClick = (
     row: number,
     col: number,
-    e: React.MouseEvent<HTMLButtonElement>
+    e: React.MouseEvent<HTMLButtonElement>,
+    cardIndex: number = 0
   ) => {
     if (phase !== 'PLAYING') return;
     const now = Date.now();
-    const cell = playerCard[row][col];
+    const targetCard = playerCards[cardIndex];
+    if (!targetCard) return;
+    const cell = targetCard[row][col];
     const rect = e.currentTarget.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
+    const dualCardMult = playerCards.length > 1 ? 1.25 : 1;
 
     // 0. Scrub Ink or Crack Ice Counter-Attack Hazard!
     if ((cell.inkHitsLeft || 0) > 0) {
       soundEngine.playScrub();
+      haptics.scrub();
       const left = (cell.inkHitsLeft || 1) - 1;
-      setPlayerCard((prev) =>
-        prev.map((r, rI) =>
-          r.map((c, cI) =>
-            rI === row && cI === col ? { ...c, inkHitsLeft: left } : c
-          )
+      setPlayerCards((prevCards) =>
+        prevCards.map((card, cIdx) =>
+          cIdx === cardIndex
+            ? card.map((r, rI) =>
+                r.map((c, cI) =>
+                  rI === row && cI === col ? { ...c, inkHitsLeft: left } : c
+                )
+              )
+            : card
         )
       );
       if (left === 0) {
         spawnParticles(cx, cy, 'ink');
-        spawnFloatingText(row, col, '¡LIMPIO!', 'text-indigo-300');
+        spawnFloatingText(cardIndex, row, col, '¡LIMPIO!', 'text-indigo-300');
       }
       return;
     }
 
     if ((cell.iceHitsLeft || 0) > 0) {
       soundEngine.playScrub();
+      haptics.scrub();
       const left = (cell.iceHitsLeft || 1) - 1;
-      setPlayerCard((prev) =>
-        prev.map((r, rI) =>
-          r.map((c, cI) =>
-            rI === row && cI === col ? { ...c, iceHitsLeft: left } : c
-          )
+      setPlayerCards((prevCards) =>
+        prevCards.map((card, cIdx) =>
+          cIdx === cardIndex
+            ? card.map((r, rI) =>
+                r.map((c, cI) =>
+                  rI === row && cI === col ? { ...c, iceHitsLeft: left } : c
+                )
+              )
+            : card
         )
       );
       if (left === 0) {
         spawnParticles(cx, cy, 'freeze');
-        spawnFloatingText(row, col, '¡ROTO!', 'text-cyan-300');
+        spawnFloatingText(cardIndex, row, col, '¡ROTO!', 'text-cyan-300');
       }
       return;
     }
 
+    const goldenMult = timeLeftSec > 0 && timeLeftSec <= 20 ? 2 : 1;
+
     // 1. Skill Challenge
     if (
       activeSkill &&
+      activeSkill.cardIndex === cardIndex &&
       activeSkill.targetRow === row &&
       activeSkill.targetCol === col &&
       !cell.marked &&
@@ -1257,8 +1622,11 @@ export default function App() {
       const nextClicks = activeSkill.clicksDone + 1;
       if (nextClicks >= activeSkill.clicksRequired) {
         soundEngine.playSkillSuccess();
-        const mult = now < doubleUntil ? 2 : 1;
-        const bonus = Math.round(250 * mult * relicBonuses.scoreBonusMult);
+        haptics.daub(true);
+        const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+        const bonus = Math.round(
+          250 * mult * effectiveScoreMult * dualCardMult
+        );
         setScore((s) => s + bonus);
         setEnergy((en) =>
           Math.min(
@@ -1267,30 +1635,36 @@ export default function App() {
               Math.round(
                 (activeSkill.type === 'RAPID_CHARGE' ? 35 : 30) *
                   activeArena.energyMult *
-                  relicBonuses.manaSpeedMult
+                  effectiveManaSpeedMult
               )
           )
         );
         spawnParticles(cx, cy, 'skill');
-        spawnFloatingText(row, col, `+${bonus} ¡HABILIDAD!`, 'text-emerald-300');
+        spawnFloatingText(cardIndex, row, col, `+${bonus} ¡HABILIDAD!`, 'text-emerald-300');
         setActiveSkill(null);
 
         if (activeSkill.type === 'TAP_HIGHEST') {
-          setPlayerCard((prev) =>
-            prev.map((r, rI) =>
-              r.map((c, cI) =>
-                rI === row && cI === col
-                  ? { ...c, marked: true, markedByWild: true, justMarked: true }
-                  : c
-              )
+          setPlayerCards((prevCards) =>
+            prevCards.map((card, cIdx) =>
+              cIdx === cardIndex
+                ? card.map((r, rI) =>
+                    r.map((c, cI) =>
+                      rI === row && cI === col
+                        ? { ...c, marked: true, markedByWild: true, justMarked: true }
+                        : c
+                    )
+                  )
+                : card
             )
           );
         }
         return;
       } else {
         soundEngine.playDaub(nextClicks, false);
+        haptics.daub(false);
         setActiveSkill((prev) => (prev ? { ...prev, clicksDone: nextClicks } : null));
         spawnFloatingText(
+          cardIndex,
           row,
           col,
           `${nextClicks}/${activeSkill.clicksRequired}`,
@@ -1305,21 +1679,27 @@ export default function App() {
     // 2. Wild Mode
     if (wildMode) {
       soundEngine.playPowerUp();
-      const mult = now < doubleUntil ? 2 : 1;
-      const pts = Math.round(180 * mult * relicBonuses.scoreBonusMult);
+      haptics.daub(true);
+      const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+      const pts = Math.round(180 * mult * effectiveScoreMult * dualCardMult);
       setWildMode(false);
       setScore((s) => s + pts);
-      setPlayerCard((prev) =>
-        prev.map((r, rI) =>
-          r.map((c, cI) =>
-            rI === row && cI === col
-              ? { ...c, marked: true, markedByWild: true, justMarked: true, markedAt: now }
-              : c
-          )
+      setMatchDaubsCount((d) => d + 1);
+      setPlayerCards((prevCards) =>
+        prevCards.map((card, cIdx) =>
+          cIdx === cardIndex
+            ? card.map((r, rI) =>
+                r.map((c, cI) =>
+                  rI === row && cI === col
+                    ? { ...c, marked: true, markedByWild: true, justMarked: true, markedAt: now }
+                    : c
+                )
+              )
+            : card
         )
       );
       spawnParticles(cx, cy, 'perfect');
-      spawnFloatingText(row, col, `+${pts} COMODÍN`, 'text-amber-300');
+      spawnFloatingText(cardIndex, row, col, `+${pts} COMODÍN`, 'text-amber-300');
       return;
     }
 
@@ -1329,8 +1709,9 @@ export default function App() {
     const calledMatch = calledBalls.find((b) => b.number === cell.number);
     if (calledMatch) {
       const elapsed = now - calledMatch.calledAt;
-      const isPerfect = elapsed <= 1250 + relicBonuses.perfectWindowBonusMs;
-      const isFast = elapsed <= activeArena.ballIntervalMs;
+      const isPerfect = elapsed <= 1850 + effectivePerfectBonusMs;
+      const isFast = elapsed <= matchBallIntervalMs;
+      const isTreasureHit = Boolean(cell.isTreasure);
 
       const isCursedHit = cursedAlert && cursedAlert.number === cell.number;
       if (isCursedHit) {
@@ -1338,75 +1719,128 @@ export default function App() {
       }
 
       const nextCombo = combo + 1;
-      const comboMult = nextCombo >= 6 ? 2 : nextCombo >= 3 ? 1.5 : 1;
-      const doubleMult = now < doubleUntil ? 2 : 1;
+      const comboMult =
+        nextCombo >= 9 ? 2.5 : nextCombo >= 6 ? 2 : nextCombo >= 3 ? 1.5 : 1;
+      const doubleMult = (now < doubleUntil ? 2 : 1) * goldenMult;
       const cursedFactor = isCursedHit ? relicBonuses.cursedBonusMult : 1;
 
-      const basePts = isCursedHit ? 250 : isPerfect ? 150 : isFast ? 100 : 65;
+      const basePts =
+        (isCursedHit ? 250 : isPerfect ? 150 : isFast ? 100 : 65) +
+        (isTreasureHit ? (isPerfect ? 120 : 65) : 0);
       const gainedPts = Math.round(
-        basePts * comboMult * doubleMult * relicBonuses.scoreBonusMult * cursedFactor
+        basePts *
+          comboMult *
+          doubleMult *
+          effectiveScoreMult *
+          cursedFactor *
+          dualCardMult
       );
-      const rawEnergy = isCursedHit ? 40 : isPerfect ? 24 : isFast ? 16 : 10;
+      const rawEnergy =
+        (isCursedHit ? 40 : isPerfect ? 24 : isFast ? 16 : 10) +
+        (isTreasureHit ? 12 : 0);
       const gainedEnergy = Math.round(
-        rawEnergy * activeArena.energyMult * relicBonuses.manaSpeedMult
+        rawEnergy * activeArena.energyMult * effectiveManaSpeedMult
       );
 
-      soundEngine.playDaub(nextCombo, isPerfect || Boolean(isCursedHit));
+      if (isTreasureHit) {
+        const goldFound = Math.round((isPerfect ? 60 : 30) * effectiveGoldMult);
+        soundEngine.playForge();
+        haptics.forge();
+        setMatchTreasuresFound((t) => t + 1);
+        setMatchTreasureGold((g) => g + goldFound);
+        updateProfile((prev) => ({
+          ...prev,
+          coins: prev.coins + goldFound,
+        }));
+        spawnFloatingText(
+          cardIndex,
+          row,
+          col,
+          `+${gainedPts} · 💎+${goldFound} oro`,
+          'text-amber-200'
+        );
+      } else {
+        soundEngine.playDaub(nextCombo, isPerfect || Boolean(isCursedHit));
+        haptics.daub(isPerfect || Boolean(isCursedHit));
+        spawnFloatingText(
+          cardIndex,
+          row,
+          col,
+          isCursedHit
+            ? `+${gainedPts} ¡MALDITA!`
+            : isPerfect
+            ? `+${gainedPts} ¡PERFECTO!`
+            : `+${gainedPts}`,
+          isCursedHit
+            ? 'text-rose-300'
+            : isPerfect
+            ? 'text-amber-300'
+            : 'text-sky-300'
+        );
+      }
+
       setScore((s) => s + gainedPts);
       setEnergy((en) => Math.min(100, en + gainedEnergy));
       setCombo(nextCombo);
       setMaxCombo((m) => Math.max(m, nextCombo));
+      setMatchDaubsCount((d) => d + 1);
       if (isPerfect) setPerfectDaubs((p) => p + 1);
 
-      setPlayerCard((prev) =>
-        prev.map((r, rI) =>
-          r.map((c, cI) =>
-            rI === row && cI === col
-              ? { ...c, marked: true, justMarked: true, markedAt: now }
-              : c
-          )
+      if (isPerfect || isCursedHit) {
+        trackQuestProgress({
+          perfect_daubs: isPerfect ? 1 : 0,
+          cursed_purified: isCursedHit ? 1 : 0,
+        });
+      }
+
+      setPlayerCards((prevCards) =>
+        prevCards.map((card, cIdx) =>
+          cIdx === cardIndex
+            ? card.map((r, rI) =>
+                r.map((c, cI) =>
+                  rI === row && cI === col
+                    ? { ...c, marked: true, justMarked: true, markedAt: now }
+                    : c
+                )
+              )
+            : card
         )
       );
 
       spawnParticles(
         cx,
         cy,
-        isCursedHit ? 'cursed' : isPerfect ? 'perfect' : 'daub'
-      );
-      spawnFloatingText(
-        row,
-        col,
-        isCursedHit
-          ? `+${gainedPts} ¡MALDITA!`
-          : isPerfect
-          ? `+${gainedPts} ¡PERFECTO!`
-          : `+${gainedPts}`,
-        isCursedHit
-          ? 'text-rose-300'
-          : isPerfect
-          ? 'text-amber-300'
-          : 'text-sky-300'
+        isCursedHit ? 'cursed' : isPerfect || isTreasureHit ? 'perfect' : 'daub'
       );
     } else {
       soundEngine.playError();
+      haptics.error();
       setCombo(0);
       setScore((s) => Math.max(0, s - 40));
       setLockedUntil(now + 600);
-      spawnFloatingText(row, col, '-40 ERROR', 'text-rose-400');
+      spawnFloatingText(cardIndex, row, col, '-40 ERROR', 'text-rose-400');
 
-      setPlayerCard((prev) =>
-        prev.map((r, rI) =>
-          r.map((c, cI) =>
-            rI === row && cI === col ? { ...c, wrongShake: true } : c
-          )
+      setPlayerCards((prevCards) =>
+        prevCards.map((card, cIdx) =>
+          cIdx === cardIndex
+            ? card.map((r, rI) =>
+                r.map((c, cI) =>
+                  rI === row && cI === col ? { ...c, wrongShake: true } : c
+                )
+              )
+            : card
         )
       );
       setTimeout(() => {
-        setPlayerCard((prev) =>
-          prev.map((r, rI) =>
-            r.map((c, cI) =>
-              rI === row && cI === col ? { ...c, wrongShake: false } : c
-            )
+        setPlayerCards((prevCards) =>
+          prevCards.map((card, cIdx) =>
+            cIdx === cardIndex
+              ? card.map((r, rI) =>
+                  r.map((c, cI) =>
+                    rI === row && cI === col ? { ...c, wrongShake: false } : c
+                  )
+                )
+              : card
           )
         );
       }, 360);
@@ -1418,16 +1852,32 @@ export default function App() {
     if (phase !== 'PLAYING' || unclaimedPatterns.length === 0) return;
 
     const now = Date.now();
-    const mult = now < doubleUntil ? 2 : 1;
+    const goldenMult = timeLeftSec > 0 && timeLeftSec <= 20 ? 2 : 1;
+    const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+    const dualCardMult = playerCards.length > 1 ? 1.25 : 1;
     const totalBonus = unclaimedPatterns.reduce(
-      (acc, p) => acc + Math.round(p.points * mult * relicBonuses.bingoBonusMult),
+      (acc, p) =>
+        acc +
+        Math.round(p.points * mult * effectiveBingoMult * dualCardMult),
       0
     );
 
     soundEngine.playBingo();
+    haptics.bingo();
     const rect = e.currentTarget.getBoundingClientRect();
     spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 'bingo');
     setBingoBurstKey((k) => k + 1);
+
+    const diagonalHits = unclaimedPatterns.filter(
+      (p) =>
+        p.id.includes('diag-main') ||
+        p.id.includes('diag-anti') ||
+        p.id.includes('x-pattern')
+    ).length;
+    trackQuestProgress({
+      bingos_claimed: unclaimedPatterns.length,
+      diagonal_bingos: diagonalHits,
+    });
 
     const newClaimed = [...claimedPatterns, ...unclaimedPatterns];
     const newScore = score + totalBonus;
@@ -1435,10 +1885,10 @@ export default function App() {
     setClaimedPatterns(newClaimed);
     setScore(newScore);
     setEnergy((en) =>
-      Math.min(100, en + Math.round(25 * relicBonuses.manaSpeedMult))
+      Math.min(100, en + Math.round(25 * effectiveManaSpeedMult))
     );
 
-    const hasBlackout = unclaimedPatterns.some((p) => p.id === 'blackout');
+    const hasBlackout = unclaimedPatterns.some((p) => p.id.endsWith('blackout'));
     if (hasBlackout) {
       if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(
@@ -1467,6 +1917,7 @@ export default function App() {
     const meta = POWERUP_CATALOG.find((p) => p.id === id);
     if (!meta) return;
     const now = Date.now();
+    const dualCardMult = playerCards.length > 1 ? 1.25 : 1;
 
     const triggerCastVisuals = (burstType: ParticleBurstEvent['type']) => {
       setCastingSpellId(id);
@@ -1492,6 +1943,8 @@ export default function App() {
       setEnergy((en) => en - meta.cost);
       setWildMode(true);
       soundEngine.playSpellCast('wild');
+      haptics.spell();
+      trackQuestProgress({ spells_cast: 1 });
       triggerCastVisuals('wild');
       spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'wild');
       return;
@@ -1500,66 +1953,106 @@ export default function App() {
     if (energy < meta.cost) return;
     setEnergy((en) => en - meta.cost);
     soundEngine.playSpellCast(id);
+    haptics.spell();
+    trackQuestProgress({ spells_cast: 1 });
     triggerCastVisuals(id);
 
     if (id === 'scan') {
       setScanUntil(now + 6000);
       spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'scan');
-      const missed = playerCard
-        .flat()
-        .find((c) => !c.marked && calledNumberSet.has(c.number));
-      if (missed) {
-        const mult = now < doubleUntil ? 2 : 1;
-        const pts = Math.round(110 * mult * relicBonuses.scoreBonusMult);
+      // Check active card first, then fallback to other card
+      const order = [
+        activeCardIndex,
+        ...playerCards.map((_, i) => i).filter((i) => i !== activeCardIndex),
+      ];
+      let targetCardIdx = -1;
+      let missed: BingoCell | undefined;
+      for (const idx of order) {
+        const card = playerCards[idx];
+        const found = card?.flat().find((c) => !c.marked && calledNumberSet.has(c.number));
+        if (found) {
+          targetCardIdx = idx;
+          missed = found;
+          break;
+        }
+      }
+      if (missed && targetCardIdx >= 0) {
+        const goldenMult = timeLeftSec > 0 && timeLeftSec <= 20 ? 2 : 1;
+        const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+        const pts = Math.round(110 * mult * effectiveScoreMult * dualCardMult);
         setScore((s) => s + pts);
-        setPlayerCard((prev) =>
-          prev.map((r, rI) =>
-            r.map((c, cI) =>
-              rI === missed.row && cI === missed.col
-                ? { ...c, marked: true, justMarked: true, markedAt: now }
-                : c
-            )
+        setPlayerCards((prevCards) =>
+          prevCards.map((card, cIdx) =>
+            cIdx === targetCardIdx
+              ? card.map((r, rI) =>
+                  r.map((c, cI) =>
+                    rI === missed!.row && cI === missed!.col
+                      ? { ...c, marked: true, justMarked: true, markedAt: now }
+                      : c
+                  )
+                )
+              : card
           )
         );
-        spawnCellParticles(missed.row, missed.col, 'daub');
-        spawnFloatingText(missed.row, missed.col, `+${pts} RAYO`, 'text-sky-300');
+        spawnCellParticles(targetCardIdx, missed.row, missed.col, 'daub');
+        spawnFloatingText(targetCardIdx, missed.row, missed.col, `+${pts} RAYO`, 'text-sky-300');
       }
     } else if (id === 'magnet') {
       spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'magnet');
-      // Find column with most marked cells that still has called unmarked cells
+      const order = [
+        activeCardIndex,
+        ...playerCards.map((_, i) => i).filter((i) => i !== activeCardIndex),
+      ];
+      let chosenCardIdx = -1;
       let bestCol = -1;
       let bestScore = -1;
-      for (let c = 0; c < 5; c++) {
-        const colCells = [0, 1, 2, 3, 4].map((r) => playerCard[r][c]);
-        const markedCount = colCells.filter((x) => x.marked).length;
-        const availableCalled = colCells.filter(
-          (x) => !x.marked && calledNumberSet.has(x.number)
-        );
-        if (availableCalled.length > 0 && markedCount > bestScore) {
-          bestScore = markedCount;
-          bestCol = c;
+
+      for (const idx of order) {
+        const card = playerCards[idx];
+        if (!card) continue;
+        for (let c = 0; c < 5; c++) {
+          const colCells = [0, 1, 2, 3, 4].map((r) => card[r][c]);
+          const markedCount = colCells.filter((x) => x.marked).length;
+          const availableCalled = colCells.filter(
+            (x) => !x.marked && calledNumberSet.has(x.number)
+          );
+          if (availableCalled.length > 0 && markedCount > bestScore) {
+            bestScore = markedCount;
+            bestCol = c;
+            chosenCardIdx = idx;
+          }
         }
+        if (bestCol >= 0) break;
       }
-      if (bestCol >= 0) {
+
+      if (bestCol >= 0 && chosenCardIdx >= 0) {
+        const card = playerCards[chosenCardIdx];
         const toMark = [0, 1, 2, 3, 4]
-          .map((r) => playerCard[r][bestCol])
+          .map((r) => card[r][bestCol])
           .filter((x) => !x.marked && calledNumberSet.has(x.number))
           .slice(0, 2);
-        const mult = now < doubleUntil ? 2 : 1;
-        const perCellPts = Math.round(125 * mult * relicBonuses.scoreBonusMult);
+        const goldenMult = timeLeftSec > 0 && timeLeftSec <= 20 ? 2 : 1;
+        const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+        const perCellPts = Math.round(
+          125 * mult * effectiveScoreMult * dualCardMult
+        );
         setScore((s) => s + toMark.length * perCellPts);
-        setPlayerCard((prev) =>
-          prev.map((r) =>
-            r.map((c) =>
-              toMark.some((t) => t.row === c.row && t.col === c.col)
-                ? { ...c, marked: true, justMarked: true, markedAt: now }
-                : c
-            )
+        setPlayerCards((prevCards) =>
+          prevCards.map((cGrid, cIdx) =>
+            cIdx === chosenCardIdx
+              ? cGrid.map((r) =>
+                  r.map((c) =>
+                    toMark.some((t) => t.row === c.row && t.col === c.col)
+                      ? { ...c, marked: true, justMarked: true, markedAt: now }
+                      : c
+                  )
+                )
+              : cGrid
           )
         );
         toMark.forEach((t) => {
-          spawnCellParticles(t.row, t.col, 'perfect');
-          spawnFloatingText(t.row, t.col, '+IMÁN', 'text-violet-300');
+          spawnCellParticles(chosenCardIdx, t.row, t.col, 'perfect');
+          spawnFloatingText(chosenCardIdx, t.row, t.col, '+IMÁN', 'text-violet-300');
         });
       } else {
         showToast('Imán activado · Sin bolas pendientes en columnas');
@@ -1572,41 +2065,74 @@ export default function App() {
       if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'send_attack', attackType: 'freeze' }));
       }
-      setRival((prev) =>
-        prev
-          ? {
-              ...prev,
-              frozenUntil: now + 6000,
-              lastActionText: 'Congelado por 6s',
-            }
-          : prev
-      );
+      if (!isPvpMatch && rival && now < rival.shieldedUntil) {
+        soundEngine.playShieldBlock();
+        setRival((prev) =>
+          prev
+            ? {
+                ...prev,
+                shieldImpactAt: now,
+                lastActionText: '¡Bloqueó Ventisca!',
+              }
+            : prev
+        );
+        showToast(`¡${rival.profile.name} bloqueó tu Ventisca con su Égida!`);
+      } else {
+        setRival((prev) =>
+          prev
+            ? {
+                ...prev,
+                frozenUntil: now + 6000,
+                lastActionText: 'Congelado por 6s',
+              }
+            : prev
+        );
+      }
       spawnElementParticles('[data-rival-panel]', 0.78, 0.35, 'freeze');
     } else if (id === 'ink') {
       if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'send_attack', attackType: 'ink' }));
       }
-      setRival((prev) =>
-        prev
-          ? {
-              ...prev,
-              inkedUntil: now + 7000,
-              lastActionText: 'Entintado por 7s',
-            }
-          : prev
-      );
+      if (!isPvpMatch && rival && now < rival.shieldedUntil) {
+        soundEngine.playShieldBlock();
+        setRival((prev) =>
+          prev
+            ? {
+                ...prev,
+                shieldImpactAt: now,
+                lastActionText: '¡Bloqueó Brea Maldita!',
+              }
+            : prev
+        );
+        showToast(`¡${rival.profile.name} bloqueó tu Brea Maldita con su Égida!`);
+      } else {
+        setRival((prev) =>
+          prev
+            ? {
+                ...prev,
+                inkedUntil: now + 7000,
+                lastActionText: 'Entintado por 7s',
+              }
+            : prev
+        );
+      }
       spawnElementParticles('[data-rival-panel]', 0.78, 0.35, 'ink');
     } else if (id === 'shield') {
       setShieldUntil(now + 10000);
-      // Immediately clear any ink or ice hazards on player's board!
-      setPlayerCard((prev) =>
-        prev.map((r) => r.map((c) => ({ ...c, inkHitsLeft: 0, iceHitsLeft: 0 })))
+      // Immediately clear any ink or ice hazards across ALL player cards!
+      setPlayerCards((prevCards) =>
+        prevCards.map((card) =>
+          card.map((r) => r.map((c) => ({ ...c, inkHitsLeft: 0, iceHitsLeft: 0 })))
+        )
       );
       spawnElementParticles('[data-bingo-board]', 0.5, 0.55, 'shield');
       showToast('¡Égida de Hierro activa 10s! Tabla purificada');
     } else if (id === 'overdrive') {
-      const mult = now < doubleUntil ? 2 : 1;
-      const pts = Math.round(250 * mult * relicBonuses.scoreBonusMult);
+      const goldenMult = timeLeftSec > 0 && timeLeftSec <= 20 ? 2 : 1;
+      const mult = (now < doubleUntil ? 2 : 1) * goldenMult;
+      const pts = Math.round(
+        250 * mult * effectiveScoreMult * dualCardMult
+      );
       setScore((s) => s + pts);
       setCombo((c) => c + 2);
       setMaxCombo((m) => Math.max(m, combo + 2));
@@ -1618,6 +2144,7 @@ export default function App() {
   // Toggle loadout skill (keep exactly 3 equipped)
   const toggleLoadoutSkill = (id: PowerUpId) => {
     soundEngine.playGrimoireEquip();
+    haptics.scrub();
     updateProfile((prev) => {
       if (prev.loadout.includes(id)) {
         if (prev.loadout.length <= 1) return prev;
@@ -1632,6 +2159,7 @@ export default function App() {
   // Toggle Mythic Relic (keep 1 to 2 equipped)
   const toggleRelic = (id: RelicId) => {
     soundEngine.playPowerUp();
+    haptics.scrub();
     updateProfile((prev) => {
       const current: RelicId[] =
         prev.equippedRelics && prev.equippedRelics.length > 0
@@ -1646,6 +2174,123 @@ export default function App() {
       return { ...prev, equippedRelics: next };
     });
   };
+
+  // Upgrade / Forge a Mythic Relic with coins
+  const handleUpgradeRelic = (id: RelicId) => {
+    const currentLevel = getRelicLevel(id, profile.relicLevels);
+    const cost = getRelicUpgradeCost(currentLevel);
+    if (cost === null || profile.coins < cost) return;
+
+    soundEngine.playForge();
+    haptics.forge();
+    updateProfile((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - cost),
+      relicLevels: {
+        ...(prev.relicLevels || {}),
+        [id]: Math.min(MAX_RELIC_LEVEL, currentLevel + 1),
+      },
+    }));
+  };
+
+  // Claim a completed Daily Kingdom Quest
+  const handleClaimQuest = (questId: string) => {
+    const targetQuest = dailyQuestsState.quests.find((q) => q.id === questId);
+    if (!targetQuest || targetQuest.claimed || targetQuest.progress < targetQuest.target) {
+      return;
+    }
+
+    soundEngine.playVictory();
+    haptics.bingo();
+    updateProfile((prev) => {
+      const currentQ = ensureDailyQuests(prev.dailyQuests, getTodayDateString());
+      return {
+        ...prev,
+        coins: prev.coins + targetQuest.rewardCoins,
+        freePowerTokens: prev.freePowerTokens + targetQuest.rewardTokens,
+        dailyQuests: {
+          ...currentQ,
+          quests: currentQ.quests.map((q) =>
+            q.id === questId ? { ...q, claimed: true } : q
+          ),
+        },
+      };
+    });
+
+    const activeClanId = clanWarState.playerClanId || profile.clanId;
+    if (activeClanId && targetQuest.rewardWarPoints > 0) {
+      fetch('/api/clans/war-score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: profile.clientId,
+          playerName: profile.name,
+          avatarId: profile.avatarId,
+          clanId: activeClanId,
+          points: targetQuest.rewardWarPoints,
+          won: true,
+        }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (Array.isArray(data?.clans)) {
+            setClanWarState({
+              weekLabel: data.weekLabel,
+              endsAtMs: data.endsAtMs,
+              playerClanId: data.playerClanId,
+              clans: data.clans,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleSelectCardCount = (count: 1 | 2) => {
+    soundEngine.playGrimoireEquip();
+    haptics.scrub();
+    setCardCount(count);
+    updateProfile((prev) => ({ ...prev, preferredCardCount: count }));
+  };
+
+  const handleSelectDaubStamp = (stampId: DaubStampId) => {
+    soundEngine.playGrimoireEquip();
+    haptics.scrub();
+    updateProfile((prev) => ({ ...prev, daubStamp: stampId }));
+  };
+
+  const handleSendEmote = useCallback(
+    (text: string) => {
+      if (phase !== 'PLAYING') return;
+      soundEngine.playGrimoireEquip();
+      haptics.scrub();
+      setPlayerReaction(text);
+      setTimeout(() => {
+        setPlayerReaction((cur) => (cur === text ? null : cur));
+      }, 2800);
+
+      if (isPvpMatch && wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'emote', text }));
+      } else if (!isPvpMatch) {
+        const replies = [
+          '⚔️ ¡Acepto tu desafío!',
+          '👑 ¡Nadie detiene mi tabla!',
+          '🛡️ ¡Buen estandarte!',
+          '🔥 ¡Este duelo arde!',
+        ];
+        if (Math.random() < 0.7) {
+          const reply = replies[Math.floor(Math.random() * replies.length)];
+          setTimeout(() => {
+            setRivalReaction(reply);
+            setTimeout(() => {
+              setRivalReaction((cur) => (cur === reply ? null : cur));
+            }, 2600);
+          }, 850);
+        }
+      }
+    },
+    [isPvpMatch, phase]
+  );
 
   const handleClaimDaily = (reward: DailyRewardDay) => {
     const today = getTodayDateString();
@@ -1676,11 +2321,20 @@ export default function App() {
   const currentBall = calledBalls[0] || null;
   const recentBalls = calledBalls.slice(1, 5);
   const league = getLeagueInfo(profile.trophies);
+  const nobilityRank = getNobilityRank(profile.wins);
+  const activeStampMeta =
+    DAUB_STAMPS.find((s) => s.id === (profile.daubStamp || 'classic')) ||
+    DAUB_STAMPS[0];
   const selectedAvatar =
     AVATARS.find((a) => a.id === profile.avatarId) || AVATARS[0];
   const isDoubleActive = nowMs < doubleUntil;
   const isScanActive = nowMs < scanUntil;
   const isShieldActive = nowMs < shieldUntil;
+  const isGoldenHour = phase === 'PLAYING' && timeLeftSec > 0 && timeLeftSec <= 20;
+  const nextCampaignBoss =
+    CAMPAIGN_BOSSES[
+      Math.min(CAMPAIGN_BOSSES.length - 1, Math.max(0, profile.campaignStage ?? 0))
+    ];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
@@ -1709,8 +2363,16 @@ export default function App() {
       <ParticleCanvas events={particles} />
 
       {/* 3-Zone Forged Iron & Burnished Bronze Marquee Bar */}
-      <header className="w-full border-b-2 border-amber-400/35 bg-gradient-to-b from-[#231926]/95 via-[#161119]/95 to-[#0D0A10]/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.75)] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
+      <header
+        className={`w-full border-b-2 border-amber-400/35 bg-gradient-to-b from-[#231926]/95 via-[#161119]/95 to-[#0D0A10]/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.75)] z-30 ${
+          phase === 'PLAYING' ? 'relative lg:sticky lg:top-0' : 'sticky top-0'
+        }`}
+      >
+        <div
+          className={`max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-8 ${
+            phase === 'PLAYING' ? 'h-12 sm:h-16' : 'h-16'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -1721,22 +2383,22 @@ export default function App() {
             }}
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left group"
           >
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 border-b-[3px] border-amber-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_4px_12px_rgba(217,119,6,0.45)] flex items-center justify-center font-display font-black text-stone-950 text-sm transition-transform group-hover:scale-105">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 border-b-[3px] border-amber-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_4px_12px_rgba(217,119,6,0.45)] flex items-center justify-center font-display font-black text-stone-950 text-xs sm:text-sm transition-transform group-hover:scale-105">
               75
             </span>
-            <span className="font-display text-lg sm:text-xl font-black tracking-wide text-[#FAF3E0] drop-shadow">
+            <span className="font-display text-base sm:text-xl font-black tracking-wide text-[#FAF3E0] drop-shadow">
               BINGO <span className="text-amber-300">KINGS</span>
             </span>
           </button>
 
-          <nav className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
+          <nav className="flex items-center gap-1 sm:gap-2.5 text-xs sm:text-sm font-display font-bold text-[#EDE4D3]">
             <button
               type="button"
               onClick={() => setShowLeaderboard(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/20 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/20 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <Trophy className="w-4 h-4 text-amber-400" />
-              <span>Leyendas</span>
+              <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+              <span className="hidden md:inline">Leyendas</span>
             </button>
 
             <button
@@ -1745,58 +2407,101 @@ export default function App() {
                 refreshClanWar();
                 setShowClansModal(true);
               }}
-              className="px-3 py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <Shield className="w-4 h-4 text-amber-300" />
-              <span>Clanes</span>
+              <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+              <span className="hidden xs:inline sm:inline">Clanes</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowQuestsModal(true)}
+              className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-b-[3px] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                readyQuestsCount > 0
+                  ? 'bg-gradient-to-b from-amber-400/25 to-amber-950/60 border-amber-300/70 border-b-amber-950 text-amber-100 hover:text-white'
+                  : 'bg-[#141018] hover:bg-[#241B29] border-amber-400/20 border-b-[#070509] hover:text-amber-100'
+              }`}
+            >
+              <ScrollText
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                  readyQuestsCount > 0 ? 'text-amber-300' : 'text-amber-300/75'
+                }`}
+              />
+              <span>
+                Misiones{readyQuestsCount > 0 ? ` (${readyQuestsCount})` : ''}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowDailyRewards(true)}
-              className={`px-3 py-1.5 rounded-xl border border-b-[3px] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-b-[3px] shadow-[inset_0_1px_1px_rgba(255,220,165,0.14)] transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                 hasUnclaimedDaily
                   ? 'bg-gradient-to-b from-emerald-500/25 to-emerald-950/60 border-emerald-400/60 border-b-emerald-950 text-emerald-200 hover:text-white'
                   : 'bg-[#141018] hover:bg-[#241B29] border-amber-400/20 border-b-[#070509] hover:text-amber-100'
               }`}
             >
               <Gift
-                className={`w-4 h-4 ${
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
                   hasUnclaimedDaily ? 'text-emerald-300' : 'text-amber-300/75'
                 }`}
               />
-              <span>Tesoro{hasUnclaimedDaily ? ' · ¡Hoy!' : ''}</span>
+              <span className="hidden sm:inline">
+                Tesoro{hasUnclaimedDaily ? ' · ¡Hoy!' : ''}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowRulesModal(true)}
-              className="hidden sm:flex px-3 py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/20 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 items-center gap-1.5"
+              className="hidden lg:flex px-3 py-1.5 rounded-xl bg-[#141018] hover:bg-[#241B29] border border-amber-400/20 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] hover:text-amber-100 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0 items-center gap-1.5"
             >
               <HelpCircle className="w-4 h-4 text-amber-300" />
               <span>Códice</span>
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMusicEnabled(soundEngine.toggleMusic())}
+              aria-label={musicEnabled ? 'Silenciar música' : 'Activar música'}
+              className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#2B212F] to-[#161119] hover:from-[#382A3E] hover:to-[#1F1723] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)] text-xs font-display font-bold text-[#FAF3E0] flex items-center gap-1.5 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0"
+            >
+              <Music
+                className={`w-4 h-4 ${
+                  musicEnabled && !muted ? 'text-amber-300' : 'text-stone-500'
+                }`}
+              />
+              <span className="hidden md:inline">
+                {musicEnabled ? 'Música' : 'Sin Música'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setMuted(soundEngine.toggleMute())}
-              aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#2B212F] to-[#161119] hover:from-[#382A3E] hover:to-[#1F1723] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)] text-xs font-display font-bold text-[#FAF3E0] flex items-center gap-1.5 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0"
+              aria-label={muted ? 'Activar efectos' : 'Silenciar efectos'}
+              className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#2B212F] to-[#161119] hover:from-[#382A3E] hover:to-[#1F1723] border border-amber-400/25 border-b-[3px] border-b-[#070509] shadow-[inset_0_1px_1px_rgba(255,220,165,0.18)] text-xs font-display font-bold text-[#FAF3E0] flex items-center gap-1.5 transition-all active:translate-y-[1px] whitespace-nowrap shrink-0"
             >
               {muted ? (
                 <VolumeX className="w-4 h-4 text-rose-400" />
               ) : (
                 <Volume2 className="w-4 h-4 text-emerald-400" />
               )}
-              <span className="hidden sm:inline">{muted ? 'Silencio' : 'Sonido'}</span>
+              <span className="hidden md:inline">{muted ? 'Silencio' : 'Efectos'}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col">
+      <main
+        className={`relative z-10 flex-1 w-full max-w-7xl mx-auto flex flex-col ${
+          phase === 'PLAYING'
+            ? 'px-2.5 sm:px-6 py-2 sm:py-4'
+            : 'px-4 sm:px-6 py-4 sm:py-6'
+        }`}
+      >
         {/* ================= LOBBY ================= */}
         {phase === 'LOBBY' && (
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1872,8 +2577,60 @@ export default function App() {
                     })}
                   </div>
 
-                  {/* Launch Buttons: Bot vs Live PvP */}
-                  <div className="mt-5 pt-4 border-t border-amber-400/15 flex flex-col gap-3.5">
+                  {/* Daily Kingdom Blessing Banner */}
+                  <div className="mt-4 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span className="font-display font-extrabold text-amber-200 truncate">
+                        Bendición de Hoy: {dailyBlessing.name}
+                      </span>
+                    </div>
+                    <span className="font-mono-tabular font-bold text-emerald-300">
+                      {dailyBlessing.effectDesc}
+                    </span>
+                  </div>
+
+                  {/* Dual-Card Royal Challenge Selector + Launch */}
+                  <div className="mt-4 pt-4 border-t border-amber-400/15 flex flex-col gap-3.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCardCount(1)}
+                        className={`rounded-xl px-3.5 py-2.5 text-left border-b-[3px] transition-all active:translate-y-[1px] ${
+                          cardCount === 1
+                            ? 'bg-gradient-to-b from-amber-400/25 to-[#1B1316] border border-amber-300 border-b-amber-800 text-[#FAF3E0] shadow'
+                            : 'bg-[#09070B] border border-amber-400/15 border-b-black text-stone-300 hover:border-amber-400/35'
+                        }`}
+                      >
+                        <div className="font-display font-extrabold text-xs sm:text-sm">
+                          1 Cartón · Clásico
+                        </div>
+                        <div className="text-[11px] text-stone-400 mt-0.5">
+                          Enfoque táctico puro
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCardCount(2)}
+                        className={`rounded-xl px-3.5 py-2.5 text-left border-b-[3px] transition-all active:translate-y-[1px] ${
+                          cardCount === 2
+                            ? 'bg-gradient-to-b from-amber-400/25 to-[#1B1316] border border-amber-300 border-b-amber-800 text-[#FAF3E0] shadow'
+                            : 'bg-[#09070B] border border-amber-400/15 border-b-black text-stone-300 hover:border-amber-400/35'
+                        }`}
+                      >
+                        <div className="font-display font-extrabold text-xs sm:text-sm flex items-center justify-between gap-1">
+                          <span>2 Cartones · Real</span>
+                          <span className="font-mono-tabular text-[10px] font-black text-emerald-300">
+                            +25% pts
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-stone-400 mt-0.5">
+                          Doble pergamino simultáneo
+                        </div>
+                      </button>
+                    </div>
+
                     <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm rounded-xl bg-[#09070B] border border-amber-400/20 px-3.5 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
                       <input
                         type="checkbox"
@@ -1890,23 +2647,32 @@ export default function App() {
                       </span>
                     </label>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
                         type="button"
                         onClick={startBotBattle}
-                        className="py-3.5 px-5 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm sm:text-base shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(217,119,6,0.35)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
+                        className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(217,119,6,0.35)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Play className="w-4 h-4 fill-stone-950" />
-                        <span>Duelo Rápido (vs IA)</span>
+                        <span>Duelo IA</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowCampaignModal(true)}
+                        className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-rose-400 via-rose-600 to-red-900 hover:from-rose-300 hover:to-red-800 border-b-[5px] border-red-950 text-[#FFF8EB] font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.35),0_10px_24px_rgba(225,29,72,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
+                      >
+                        <Crown className="w-4 h-4 text-amber-200" />
+                        <span>Torneo ({Math.min(5, profile.campaignStage ?? 0)}/5)</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => connectPvpSocket({ type: 'quick_pvp' })}
-                        className="py-3.5 px-5 rounded-2xl bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-b-[5px] border-teal-950 text-stone-950 font-display font-black text-sm sm:text-base shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(16,185,129,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
+                        className="py-3.5 px-4 rounded-2xl bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-b-[5px] border-teal-950 text-stone-950 font-display font-black text-sm shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_10px_24px_rgba(16,185,129,0.28)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                       >
                         <Swords className="w-4 h-4" />
-                        <span>Justa PvP En Vivo</span>
+                        <span>Justa PvP</span>
                       </button>
                     </div>
                   </div>
@@ -1967,17 +2733,17 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Passive Mythic Relics Showcase & Selector */}
+              {/* Passive Mythic Relics Showcase, Equip & Forge Upgrade */}
               <div className="rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
                       <h2 className="font-display font-black text-base text-[#FAF3E0] drop-shadow flex items-center gap-2">
                         <Sparkles className="w-4 h-4 text-amber-300" />
-                        <span>Reliquias Míticas Pasivas</span>
+                        <span>Forja de Reliquias Míticas</span>
                       </h2>
                       <p className="text-xs text-stone-300">
-                        Equipa hasta 2 reliquias sagradas · Activas todo el combate
+                        Equipa hasta 2 reliquias y fórjalas con oro hasta Nivel 5
                       </p>
                     </div>
                     <span className="rounded-xl bg-[#09070B] border border-amber-400/35 px-3 py-1 font-mono-tabular font-black text-xs text-amber-300 shadow-[inset_0_2px_5px_rgba(0,0,0,0.8)] shrink-0">
@@ -1988,7 +2754,7 @@ export default function App() {
                   {/* Active Combined Bonuses Strip */}
                   <div className="mb-3.5 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-display font-bold text-amber-200">
-                      Aura Pasiva Activa:
+                      Aura Pasiva Total:
                     </span>
                     <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular font-black">
                       <span className="text-cyan-300">
@@ -2016,50 +2782,96 @@ export default function App() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {MYTHIC_RELICS.map((relic) => {
                       const equipped = equippedRelicIds.includes(relic.id);
+                      const level = getRelicLevel(relic.id, profile.relicLevels);
+                      const upgradeCost = getRelicUpgradeCost(level);
+                      const canAfford =
+                        upgradeCost !== null && profile.coins >= upgradeCost;
+                      const scaled = getRelicStatsAtLevel(relic, level);
+                      const frameAura =
+                        level >= 5
+                          ? 'from-yellow-200 via-amber-400 to-orange-700 shadow-[0_0_20px_rgba(251,191,36,0.65)]'
+                          : level >= 3
+                          ? 'from-cyan-200 via-amber-400 to-amber-800 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
+                          : equipped
+                          ? 'from-amber-200 via-amber-400 to-amber-800 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
+                          : 'from-stone-600 to-stone-800';
+
                       return (
-                        <button
+                        <div
                           key={relic.id}
-                          type="button"
-                          onClick={() => toggleRelic(relic.id)}
-                          className={`rounded-2xl p-3 text-left transition-all flex items-center gap-3 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                          className={`rounded-2xl p-3 transition-all flex flex-col justify-between gap-2.5 border-b-4 ${
                             equipped
-                              ? 'bg-gradient-to-b from-amber-400/25 via-amber-700/20 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_8px_18px_rgba(217,119,6,0.28),inset_0_1px_2px_rgba(255,235,190,0.28)]'
-                              : 'bg-gradient-to-b from-[#261E2B] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-300 hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
+                              ? 'bg-gradient-to-b from-amber-400/22 via-amber-700/18 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_8px_18px_rgba(217,119,6,0.25),inset_0_1px_2px_rgba(255,235,190,0.24)]'
+                              : 'bg-gradient-to-b from-[#261E2B] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-300 shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
                           }`}
                         >
-                          <div
-                            className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl p-[2px] shrink-0 ${
-                              equipped
-                                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-800 shadow-[0_0_16px_rgba(251,191,36,0.4)]'
-                                : 'bg-stone-700/50'
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() => toggleRelic(relic.id)}
+                            className="flex items-center gap-3 text-left w-full group"
                           >
-                            <div className="w-full h-full rounded-[10px] overflow-hidden bg-[#09070B]">
-                              <img
-                                src={GAME_ASSETS[relic.imageKey]}
-                                alt={relic.name}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
+                            <div
+                              className={`w-16 h-16 rounded-xl p-[2px] shrink-0 bg-gradient-to-b ${frameAura}`}
+                            >
+                              <div className="w-full h-full rounded-[10px] overflow-hidden bg-[#09070B]">
+                                <img
+                                  src={GAME_ASSETS[relic.imageKey]}
+                                  alt={relic.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                />
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                                {relic.name}
-                              </span>
-                              {equipped && (
-                                <span className="text-[10px] font-display font-black text-stone-950 bg-amber-300 px-1.5 py-0.5 rounded-md shrink-0">
-                                  EQUIPADA
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                                  {relic.name}
                                 </span>
-                              )}
+                                <span className="font-mono-tabular text-[10px] font-black text-amber-200 shrink-0">
+                                  Nv. {level}/{MAX_RELIC_LEVEL}
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-mono-tabular font-bold text-cyan-300 mt-1">
+                                +{scaled.passiveManaPerSec.toFixed(1)}⚡/s · ×{scaled.manaSpeedMult.toFixed(2)} maná · +{Math.round((scaled.scoreBonusMult - 1) * 100)}% pts
+                              </div>
+                              <div className="text-[10px] text-stone-300/90 mt-0.5 flex items-center gap-1.5">
+                                <span>{equipped ? 'Equipada' : 'Toca para equipar'}</span>
+                                {scaled.startManaBonus > 0 && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>+{scaled.startManaBonus}⚡ inicial</span>
+                                  </>
+                                )}
+                              </div>
                             </div>
-                            <div className={`text-[11px] font-medium leading-snug mt-1 ${relic.accentClass}`}>
-                              {relic.effectDesc}
-                            </div>
+                          </button>
+
+                          <div className="pt-2 border-t border-amber-400/15 flex items-center justify-between gap-2">
+                            {upgradeCost !== null ? (
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => handleUpgradeRelic(relic.id)}
+                                className={`w-full py-1.5 px-3 rounded-xl text-[11px] font-display font-black flex items-center justify-center gap-1.5 border-b-[3px] transition-all active:translate-y-[1px] ${
+                                  canAfford
+                                    ? 'bg-gradient-to-b from-amber-300 to-amber-600 hover:from-amber-200 hover:to-amber-500 border-amber-950 text-stone-950 shadow'
+                                    : 'bg-[#0C090F] border-black text-stone-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <Hammer className="w-3.5 h-3.5" />
+                                <span>Forjar Nv. {level + 1}</span>
+                                <span className="font-mono-tabular inline-flex items-center gap-0.5 ml-1">
+                                  · {upgradeCost} <Coins className="w-3 h-3" />
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="w-full py-1.5 px-3 rounded-xl bg-amber-500/15 border border-amber-300/40 text-center text-[11px] font-display font-black text-amber-200">
+                                ✦ Reliquia Maestra (Nivel Máximo)
+                              </div>
+                            )}
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -2120,9 +2932,9 @@ export default function App() {
 
                   <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-amber-400/15">
                     <div className="rounded-xl bg-[#09070B] border border-amber-400/15 p-3 shadow-[inset_0_3px_8px_rgba(0,0,0,0.8)]">
-                      <div className="text-[11px] text-stone-400">Rango · Coronas</div>
-                      <div className={`font-display font-extrabold text-sm ${league.color}`}>
-                        {league.name}
+                      <div className="text-[11px] text-stone-400">Nobleza · Coronas</div>
+                      <div className={`font-display font-extrabold text-sm ${nobilityRank.color}`}>
+                        {nobilityRank.title}
                       </div>
                       <div className="font-mono-tabular font-black text-base text-[#FAF3E0]">
                         {profile.trophies.toLocaleString('es-ES')} 🏆
@@ -2146,6 +2958,41 @@ export default function App() {
                         Racha {profile.winStreak} 🔥
                       </div>
                     </div>
+                  </div>
+
+                  {/* Quick Chronicle / Daub Stamp + Mobile Haptics Row */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowChronicleModal(true)}
+                      className="rounded-xl bg-[#09070B] border border-amber-400/20 hover:border-amber-300/50 px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors"
+                    >
+                      <span className="flex items-center gap-1.5 font-display font-bold text-amber-200 truncate">
+                        <span>{activeStampMeta.symbol}</span>
+                        <span className="truncate">Sello: {activeStampMeta.name}</span>
+                      </span>
+                      <span className="text-amber-300 font-display font-black shrink-0">
+                        Crónica
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setHapticsEnabled(haptics.toggle())}
+                      className="rounded-xl bg-[#09070B] border border-amber-400/15 hover:border-amber-400/35 px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors"
+                    >
+                      <span className="flex items-center gap-1.5 font-display font-bold text-[#EDE4D3] truncate">
+                        <Smartphone className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        <span className="truncate">Vibración móvil</span>
+                      </span>
+                      <span
+                        className={`font-mono-tabular font-black shrink-0 ${
+                          hapticsEnabled ? 'text-emerald-300' : 'text-stone-500'
+                        }`}
+                      >
+                        {hapticsEnabled ? 'Activa' : 'Off'}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -2250,30 +3097,76 @@ export default function App() {
                 );
               })()}
 
-              {/* Daily Treasure & Hall of Legends Shortcuts */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Daily Quests, Campaign, Daily Treasure & Chronicle Shortcuts */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowQuestsModal(true)}
+                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                    readyQuestsCount > 0
+                      ? 'bg-gradient-to-b from-amber-500/25 via-amber-900/35 to-[#171109] border border-amber-300 border-b-amber-950 shadow-[0_8px_20px_rgba(245,158,11,0.25)]'
+                      : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Misiones
+                    </div>
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
+                      {readyQuestsCount > 0
+                        ? `${readyQuestsCount} por reclamar`
+                        : `${dailyQuestsState.quests.filter((q) => q.claimed).length}/3 hoy`}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
+                    <ScrollText
+                      className={`w-4 h-4 ${
+                        readyQuestsCount > 0 ? 'text-amber-300' : 'text-amber-300/75'
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCampaignModal(true)}
+                  className="rounded-2xl p-3.5 bg-gradient-to-b from-rose-500/20 via-[#23151B] to-[#120E15] border border-rose-400/30 border-b-4 border-b-[#070509] hover:border-rose-300/60 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Campaña PvE
+                    </div>
+                    <div className="text-[11px] text-rose-200/90 mt-0.5 truncate">
+                      {nextCampaignBoss.name}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-rose-400/30 flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4 text-amber-300" />
+                  </div>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowDailyRewards(true)}
-                  className={`rounded-2xl p-4 text-left transition-all flex items-center justify-between gap-3 border-b-4 active:translate-y-[2px] active:border-b-2 ${
+                  className={`rounded-2xl p-3.5 text-left transition-all flex items-center justify-between gap-2.5 border-b-4 active:translate-y-[2px] active:border-b-2 ${
                     hasUnclaimedDaily
                       ? 'bg-gradient-to-b from-emerald-500/25 via-emerald-900/35 to-[#0D1615] border border-emerald-400 border-b-emerald-950 shadow-[0_8px_20px_rgba(16,185,129,0.25)]'
                       : 'bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)]'
                   }`}
                 >
-                  <div>
-                    <div className="font-display font-extrabold text-sm text-[#FAF3E0]">
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
                       Tesoro Diario
                     </div>
-                    <div className="text-xs text-stone-300 mt-0.5">
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
                       {hasUnclaimedDaily
-                        ? '¡Cofre listo para abrir!'
-                        : `Racha: ${profile.dailyStreak} días`}
+                        ? '¡Listo hoy!'
+                        : `Racha: ${profile.dailyStreak}d`}
                     </div>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#09070B] border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.85)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
                     <Gift
-                      className={`w-5 h-5 ${
+                      className={`w-4 h-4 ${
                         hasUnclaimedDaily ? 'text-emerald-300' : 'text-amber-300/70'
                       }`}
                     />
@@ -2282,19 +3175,19 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setShowLeaderboard(true)}
-                  className="rounded-2xl p-4 bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-4 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-3"
+                  onClick={() => setShowChronicleModal(true)}
+                  className="rounded-2xl p-3.5 bg-gradient-to-b from-[#231B26] to-[#120E15] border border-amber-400/15 border-b-4 border-b-[#070509] hover:border-amber-300/45 shadow-[inset_0_1px_1px_rgba(255,220,165,0.12)] text-left transition-all active:translate-y-[2px] active:border-b-2 flex items-center justify-between gap-2.5"
                 >
-                  <div>
-                    <div className="font-display font-extrabold text-sm text-[#FAF3E0]">
-                      Salón de Leyendas
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
+                      Crónica Real
                     </div>
-                    <div className="text-xs text-stone-300 mt-0.5">
-                      Clasificación del reino
+                    <div className="text-[11px] text-stone-300 mt-0.5 truncate">
+                      {nobilityRank.title} · Sellos
                     </div>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#09070B] border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.85)] flex items-center justify-center shrink-0">
-                    <Trophy className="w-5 h-5 text-amber-400" />
+                  <div className="w-9 h-9 rounded-xl bg-[#09070B] border border-amber-400/20 flex items-center justify-center shrink-0">
+                    <History className="w-4 h-4 text-amber-300" />
                   </div>
                 </button>
               </div>
@@ -2430,34 +3323,48 @@ export default function App() {
 
         {/* ================= PLAYING ARENA ================= */}
         {phase === 'PLAYING' && rival && (
-          <div className="flex-1 flex flex-col gap-3">
-            {/* Forged Iron & Bronze Scoreboard Top Battle HUD */}
-            <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_14px_32px_rgba(0,0,0,0.72)]">
-              <div className="rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-4 py-2.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-                  <div className="rounded-xl bg-[#09070B] border border-amber-400/20 px-3.5 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
-                    <div className="text-[10px] font-display font-bold text-stone-400">
-                      Tu Gloria · {activeArena.name}
+          <div className="flex-1 flex flex-col gap-2 sm:gap-3">
+            {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
+            <div className="rounded-[18px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
+              <div className="rounded-[16px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-4 py-1.5 sm:py-2.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <div className="text-[9px] sm:text-[10px] font-display font-bold text-stone-400">
+                      Gloria · <span className="hidden sm:inline">{activeArena.name}</span>
                     </div>
-                    <div className="font-mono-tabular font-black text-xl sm:text-2xl text-[#FAF3E0] leading-tight">
+                    <div className="font-mono-tabular font-black text-base sm:text-2xl text-[#FAF3E0] leading-tight">
                       {score.toLocaleString('es-ES')}
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-[#09070B] border border-amber-400/20 px-3.5 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
-                    <div className="text-[10px] font-display font-bold text-stone-400">
+                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <div className="text-[9px] sm:text-[10px] font-display font-bold text-stone-400">
                       Furia
                     </div>
-                    <div className="font-display font-extrabold text-base sm:text-lg text-amber-300 flex items-center gap-1 leading-tight">
-                      <Flame className="w-4 h-4 text-orange-400" />
+                    <div
+                      className={`font-display font-extrabold text-xs sm:text-lg flex items-center gap-1 leading-tight ${
+                        combo >= 6
+                          ? 'text-orange-300'
+                          : combo >= 3
+                          ? 'text-amber-300'
+                          : 'text-stone-200'
+                      }`}
+                    >
+                      <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400" />
                       <span className="font-mono-tabular">
-                        {combo >= 6 ? 'x2.0 FIEBRE' : combo >= 3 ? 'x1.5' : `x1 (${combo})`}
+                        {combo >= 9
+                          ? '×2.5'
+                          : combo >= 6
+                          ? '×2.0'
+                          : combo >= 3
+                          ? '×1.5'
+                          : `×1 (${combo})`}
                       </span>
                     </div>
                   </div>
 
                   {/* Visible Equipped Mythic Relics Medallions */}
-                  <div className="rounded-xl bg-[#09070B] border border-amber-400/25 px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex items-center gap-2.5">
+                  <div className="hidden sm:flex rounded-xl bg-[#09070B] border border-amber-400/25 px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] items-center gap-2.5">
                     <div className="flex items-center -space-x-1.5 shrink-0">
                       {equippedRelicIds.map((rId) => {
                         const relic = MYTHIC_RELICS.find((r) => r.id === rId);
@@ -2480,30 +3387,36 @@ export default function App() {
                     </div>
                     <div className="leading-tight">
                       <div className="text-[10px] font-display font-bold text-amber-200/90">
-                        Reliquias
+                        {dailyBlessing.name}
                       </div>
                       <div className="text-[11px] font-mono-tabular font-black text-cyan-300 whitespace-nowrap">
-                        +{relicBonuses.passiveManaPerSec.toFixed(1)}⚡/s · +{Math.round((relicBonuses.scoreBonusMult - 1) * 100)}% pts
+                        +{effectivePassiveMana.toFixed(1)}⚡/s · +{Math.round((effectiveScoreMult - 1) * 100)}% pts
                       </div>
                     </div>
                   </div>
 
+                  {isGoldenHour && (
+                    <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-[11px] sm:text-xs shadow-[0_0_16px_rgba(251,191,36,0.55)]">
+                      Hora Dorada · ×2
+                    </div>
+                  )}
+
                   {isDoubleActive && (
-                    <div className="px-3 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-xs shadow">
-                      2× GLORIA · {Math.ceil((doubleUntil - nowMs) / 1000)}s
+                    <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-gradient-to-b from-amber-300 to-amber-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-[11px] sm:text-xs shadow">
+                      2× · {Math.ceil((doubleUntil - nowMs) / 1000)}s
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 shrink-0">
                   <div
-                    className={`flex items-center gap-2 font-mono-tabular font-black text-lg sm:text-xl px-4 py-2 rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
+                    className={`flex items-center gap-1.5 sm:gap-2 font-mono-tabular font-black text-sm sm:text-xl px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
                       timeLeftSec <= 15
                         ? 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.35)]'
                         : 'bg-[#09070B] border-amber-400/20 text-[#FAF3E0]'
                     }`}
                   >
-                    <Clock className="w-4 h-4 text-amber-300" />
+                    <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
                     <span>
                       {Math.floor(timeLeftSec / 60)}:
                       {String(timeLeftSec % 60).padStart(2, '0')}
@@ -2515,102 +3428,106 @@ export default function App() {
 
             {/* Attack / Shield Toast */}
             {attackToast && (
-              <div className="rounded-2xl bg-gradient-to-r from-amber-700/35 via-amber-500/25 to-amber-700/35 border border-amber-300/70 border-b-[3px] border-b-amber-900 px-4 py-2 text-xs sm:text-sm font-display font-extrabold text-amber-100 text-center shadow-lg animate-pop-in">
+              <div className="rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-700/35 via-amber-500/25 to-amber-700/35 border border-amber-300/70 border-b-[3px] border-b-amber-900 px-3 py-1.5 text-xs sm:text-sm font-display font-extrabold text-amber-100 text-center shadow-lg animate-pop-in">
                 {attackToast}
               </div>
             )}
 
-            {/* Cursed Orb Alert */}
-            {cursedAlert && (
-              <div className="rounded-2xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 border-b-[3px] border-b-rose-950 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg animate-pop-in">
-                <div className="flex items-center gap-2">
-                  <Skull className="w-5 h-5 text-rose-300 shrink-0" />
-                  <span className="text-xs sm:text-sm font-display font-bold text-[#FAF3E0]">
-                    ¡Orbe Maldito {cursedAlert.letter}-{cursedAlert.number} en tu tabla! Purifícalo antes de{' '}
-                    {Math.max(1, Math.ceil((cursedAlert.expiresAt - nowMs) / 1000))}s (+250 pts / +40⚡)
-                  </span>
-                </div>
-                <span className="text-xs font-mono-tabular font-black text-rose-200 bg-[#09070B]/85 px-2.5 py-1 rounded-lg">
-                  Maldición: -120 pts
-                </span>
-              </div>
-            )}
-
-            {/* Active Skill Challenge Banner */}
-            {activeSkill && (
-              <div className="rounded-2xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 border-b-[3px] border-b-emerald-950 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg animate-pop-in">
-                <div className="flex items-center gap-2.5">
-                  <Crosshair className="w-5 h-5 text-emerald-300 shrink-0" />
-                  <div>
-                    <span className="font-display font-extrabold text-sm text-[#FAF3E0]">
-                      {activeSkill.title}:
-                    </span>{' '}
-                    <span className="text-xs sm:text-sm text-emerald-100">
-                      {activeSkill.instruction}
-                    </span>
-                  </div>
-                </div>
-                <div className="text-xs font-mono-tabular font-black text-amber-300 bg-[#09070B]/85 px-2.5 py-1 rounded-lg">
-                  {activeSkill.rewardText} ·{' '}
-                  {Math.max(1, Math.ceil((activeSkill.expiresAt - nowMs) / 1000))}s
-                </div>
-              </div>
-            )}
-
-            {/* Main 3-Column Responsive Arena */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* LEFT: Runic Orb Reliquary & 3 Equipped Spells */}
-              <div className="lg:col-span-4 flex flex-col gap-3.5">
-                {/* 3D Bronze & Crimson Velvet Orb Hopper */}
-                <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/70 via-amber-700/45 to-stone-950 shadow-2xl">
-                  <div className="rounded-[20px] bg-gradient-to-b from-[#251A28] to-[#110C14] p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.72)] flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
+            {/* Main 3-Column Responsive Arena:
+                On Mobile (<lg): Center Play Stack (Balls ABOVE Card -> Card -> Bingo CTA) FIRST, then Mana/Spells, then Rival.
+                On Desktop (lg+): Left (Mana/Spells), Center (Balls ALWAYS directly above Card -> Card(s) -> Bingo CTA), Right (Rival + Claimed). */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+              {/* CENTER PLAY STACK (order-1 on mobile, center on desktop) */}
+              <div
+                className={`${
+                  playerCards.length > 1 ? 'lg:col-span-6' : 'lg:col-span-5'
+                } order-1 lg:order-2 flex flex-col gap-2 sm:gap-2.5`}
+              >
+                {/* 3D Bronze & Crimson Velvet Orb Hopper — ALWAYS directly above the Bingo Card */}
+                <div className="rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-2xl">
+                  <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#251A28] to-[#110C14] px-2.5 py-2 sm:p-3 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.72)] flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       {currentBall ? (
-                        <div className="relative flex items-center justify-center shrink-0">
+                        <div className="relative flex items-center justify-center shrink-0 p-1.5 sm:p-2">
+                          <div className="sm:hidden">
+                            <NextBallProgressRing
+                              calledAt={currentBall.calledAt}
+                              intervalMs={matchBallIntervalMs}
+                              isCursed={currentBall.isCursed}
+                              sizePx={68}
+                            />
+                            <BingoBall3D
+                              key={`m-${currentBall.number}`}
+                              letter={currentBall.letter}
+                              number={currentBall.number}
+                              size="md"
+                              isCursed={currentBall.isCursed}
+                              animateDrop
+                            />
+                          </div>
+                          <div className="hidden sm:block">
+                            <NextBallProgressRing
+                              calledAt={currentBall.calledAt}
+                              intervalMs={matchBallIntervalMs}
+                              isCursed={currentBall.isCursed}
+                              sizePx={98}
+                            />
+                            <BingoBall3D
+                              key={`d-${currentBall.number}`}
+                              letter={currentBall.letter}
+                              number={currentBall.number}
+                              size="lg"
+                              isCursed={currentBall.isCursed}
+                              animateDrop
+                            />
+                          </div>
                           {currentBall.isCursed && (
                             <img
                               src={GAME_ASSETS.fxCursedEmber}
                               alt=""
                               referrerPolicy="no-referrer"
                               aria-hidden="true"
-                              className="pointer-events-none absolute -inset-4 w-28 h-28 object-cover mix-blend-screen animate-spin-slow"
+                              className="pointer-events-none absolute -inset-2 w-20 h-20 sm:w-28 sm:h-28 object-cover mix-blend-screen animate-spin-slow"
                             />
                           )}
-                          <BingoBall3D
-                            key={currentBall.number}
-                            letter={currentBall.letter}
-                            number={currentBall.number}
-                            size="lg"
-                            isCursed={currentBall.isCursed}
-                            animateDrop
-                          />
                         </div>
                       ) : (
-                        <div className="w-20 h-20 rounded-full bg-[#09070B] border border-amber-400/20 shadow-inner flex items-center justify-center text-xs text-stone-400 shrink-0">
+                        <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-[#09070B] border border-amber-400/20 shadow-inner flex items-center justify-center text-xs text-stone-400 shrink-0">
                           --
                         </div>
                       )}
 
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-stone-400">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] sm:text-xs font-semibold text-stone-400">
                           Orbe ({calledBalls.length}/75)
                         </div>
-                        <div className="font-display font-extrabold text-sm text-[#FAF3E0] mt-0.5 truncate">
+                        <div className="font-display font-extrabold text-sm sm:text-base text-[#FAF3E0] leading-tight truncate">
                           {currentBall
                             ? `${currentBall.letter}-${currentBall.number}${
                                 currentBall.isCursed ? ' · Maldito' : ''
                               }`
                             : 'Invocando...'}
                         </div>
-                        <div className="text-[11px] text-amber-300 mt-0.5">
-                          Toca veloz para ¡PERFECTO!
+                        <div className="text-[10px] sm:text-[11px] text-amber-300 mt-0.5 truncate">
+                          {cursedAlert
+                            ? `¡Purifica en ${Math.max(1, Math.ceil((cursedAlert.expiresAt - nowMs) / 1000))}s!`
+                            : nearBingoAnyCard
+                            ? '¡A 1 runa de cantar Bingo!'
+                            : 'Marca con calma · +¡PERFECTO!'}
                         </div>
+                        {currentBall && (
+                          <NextBallLinearBar
+                            calledAt={currentBall.calledAt}
+                            intervalMs={matchBallIntervalMs}
+                            isCursed={currentBall.isCursed}
+                          />
+                        )}
                       </div>
                     </div>
 
                     {/* Recessed 3D Conveyor Slot */}
-                    <div className="rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-2 py-2 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1.5 shrink-0">
-                      {recentBalls.map((b) => (
+                    <div className="rounded-xl bg-[#09070B]/90 border border-amber-400/15 px-1.5 py-1.5 sm:px-2 sm:py-2 shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] flex items-center gap-1 sm:gap-1.5 shrink-0">
+                      {recentBalls.slice(0, 3).map((b) => (
                         <BingoBall3D
                           key={b.number}
                           letter={b.letter}
@@ -2623,9 +3540,166 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Cursed Orb Alert (compact inline strip directly between balls and card) */}
+                {cursedAlert && (
+                  <div className="rounded-xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 px-3 py-1.5 flex items-center justify-between gap-2 shadow-md animate-pop-in">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Skull className="w-4 h-4 text-rose-300 shrink-0" />
+                      <span className="text-xs font-display font-bold text-[#FAF3E0] truncate">
+                        Orbe Maldito {cursedAlert.letter}-{cursedAlert.number}
+                        {playerCards.length > 1 ? ` (C${cursedAlert.cardIndex + 1})` : ''} (
+                        {Math.max(1, Math.ceil((cursedAlert.expiresAt - nowMs) / 1000))}s)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono-tabular font-black text-rose-200 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
+                      +250 pts
+                    </span>
+                  </div>
+                )}
+
+                {/* Active Skill Challenge Banner (compact inline strip) */}
+                {activeSkill && (
+                  <div className="rounded-xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 px-3 py-1.5 flex items-center justify-between gap-2 shadow-md animate-pop-in">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
+                      <span className="text-xs font-display font-bold text-emerald-100 truncate">
+                        {activeSkill.instruction}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono-tabular font-black text-amber-300 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
+                      {activeSkill.rewardText} · {Math.max(1, Math.ceil((activeSkill.expiresAt - nowMs) / 1000))}s
+                    </span>
+                  </div>
+                )}
+
+                {/* Dual-Card Quick Switcher Tabs on Mobile/Tablet (keeps balls directly over active card with zero scroll) */}
+                {playerCards.length > 1 && (
+                  <div className="xl:hidden grid grid-cols-2 gap-2">
+                    {playerCards.map((cGrid, idx) => {
+                      const pendingCalled = cGrid
+                        .flat()
+                        .filter((c) => !c.marked && calledNumberSet.has(c.number)).length;
+                      const cardHasBingo = unclaimedPatterns.some(
+                        (p) => (p.cardIndex ?? 0) === idx
+                      );
+                      const cardNear = (nearBingoCellKeysPerCard[idx]?.size || 0) > 0;
+                      const selected = activeCardIndex === idx;
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setActiveCardIndex(idx)}
+                          className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 border-b-[3px] text-xs font-display font-black transition-all ${
+                            selected
+                              ? 'bg-gradient-to-b from-amber-300/25 to-[#1B1316] border border-amber-300 border-b-amber-800 text-[#FAF3E0] shadow'
+                              : 'bg-[#120E16] border border-amber-400/20 border-b-black text-stone-300'
+                          }`}
+                        >
+                          <span>Cartón {idx === 0 ? 'I' : 'II'}</span>
+                          <span
+                            className={`font-mono-tabular text-[11px] ${
+                              cardHasBingo
+                                ? 'text-emerald-300'
+                                : cardNear
+                                ? 'text-amber-300'
+                                : pendingCalled > 0
+                                ? 'text-sky-300'
+                                : 'text-stone-400'
+                            }`}
+                          >
+                            {cardHasBingo
+                              ? '¡BINGO!'
+                              : cardNear
+                              ? '¡A 1!'
+                              : pendingCalled > 0
+                              ? `${pendingCalled} listas`
+                              : 'Al día'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 5x5 Runic War Tablet(s) */}
+                <div
+                  data-bingo-board
+                  className={
+                    playerCards.length > 1
+                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5'
+                      : ''
+                  }
+                >
+                  {playerCards.map((cGrid, idx) => {
+                    const isHiddenOnNarrow =
+                      playerCards.length > 1 && idx !== activeCardIndex;
+                    return (
+                      <div
+                        key={idx}
+                        className={isHiddenOnNarrow ? 'hidden xl:block' : 'block'}
+                      >
+                        <BingoCard
+                          card={cGrid}
+                          cardIndex={idx}
+                          cardLabel={
+                            playerCards.length > 1
+                              ? `Pergamino ${idx === 0 ? 'I' : 'II'}`
+                              : undefined
+                          }
+                          compact={playerCards.length > 1}
+                          daubStamp={profile.daubStamp || 'classic'}
+                          isGoldenHour={isGoldenHour}
+                          calledNumbers={calledNumberSet}
+                          wildMode={wildMode}
+                          scanActive={isScanActive}
+                          shieldActive={isShieldActive}
+                          cursedBallNumber={cursedAlert?.number ?? null}
+                          lockedUntil={lockedUntil}
+                          winningCellKeys={winningCellKeysPerCard[idx] || new Set()}
+                          nearBingoCellKeys={nearBingoCellKeysPerCard[idx]}
+                          activeSkill={activeSkill}
+                          floatingScores={floatingScores}
+                          bingoBurstKey={bingoBurstKey}
+                          onCellClick={handleCellClick}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={unclaimedPatterns.length === 0}
+                  onClick={handleClaimBingo}
+                  className={`w-full py-3 sm:py-4 px-5 rounded-2xl font-display font-black text-sm sm:text-lg tracking-wide transition-all flex items-center justify-center gap-2 border-b-[5px] ${
+                    unclaimedPatterns.length > 0
+                      ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-teal-950 text-stone-950 shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_0_28px_rgba(16,185,129,0.5)] active:translate-y-[3px] active:border-b-2'
+                      : 'bg-gradient-to-b from-[#231B26] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-400 cursor-not-allowed shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
+                  }`}
+                >
+                  <Award className="w-5 h-5" />
+                  <span>
+                    {unclaimedPatterns.length > 0
+                      ? `¡CANTAR BINGO! (${unclaimedPatterns
+                          .map((p) => p.name)
+                          .join(' + ')})`
+                      : nearBingoAnyCard
+                      ? '¡A 1 runa de completar Bingo!'
+                      : 'Completa una línea, 4 esquinas o X'}
+                  </span>
+                </button>
+              </div>
+
+              {/* LEFT ON DESKTOP / DIRECTLY UNDER BINGO CTA ON MOBILE: Mana Bar, Relics & 3 Spells */}
+              <div
+                className={`${
+                  playerCards.length > 1 ? 'lg:col-span-3' : 'lg:col-span-4'
+                } order-2 lg:order-1 flex flex-col gap-3`}
+              >
                 {/* Arcane Mana Bar & Equipped 3-Spell Loadout */}
-                <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
-                  <div className="rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-col gap-3">
+                <div className="rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_14px_30px_rgba(0,0,0,0.72)]">
+                  <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-2.5 sm:p-3.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex flex-col gap-2.5 sm:gap-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-display font-extrabold text-[#FAF3E0] flex items-center gap-1.5">
                         <Zap className="w-4 h-4 text-amber-400" />
@@ -2636,7 +3710,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="h-3.5 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden">
+                    <div className="h-3 sm:h-3.5 rounded-full bg-[#09070B] p-0.5 border border-amber-400/20 shadow-[inset_0_2px_5px_rgba(0,0,0,0.9)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 shadow-[0_0_10px_rgba(245,158,11,0.5)] transition-all duration-200"
                         style={{ width: `${Math.min(100, energy)}%` }}
@@ -2682,7 +3756,7 @@ export default function App() {
                             type="button"
                             disabled={!canAfford}
                             onClick={(e) => activatePowerUp(skillId, e)}
-                            className={`relative p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 overflow-hidden ${
+                            className={`relative p-2 sm:p-2.5 rounded-xl text-left transition-all border-b-4 active:translate-y-[2px] active:border-b-2 overflow-hidden ${
                               isCasting
                                 ? 'bg-gradient-to-b from-amber-300/40 via-amber-500/30 to-[#221928] border border-amber-200 border-b-amber-700 text-[#FAF3E0] ring-2 ring-amber-300/80 shadow-[0_0_22px_rgba(251,191,36,0.55)]'
                                 : isWildActive
@@ -2704,7 +3778,7 @@ export default function App() {
                                 {meta.cost}⚡
                               </span>
                             </div>
-                            <div className="font-display font-extrabold text-xs mt-1.5 truncate">
+                            <div className="font-display font-extrabold text-[11px] sm:text-xs mt-1 truncate">
                               {isWildActive ? 'Elige...' : meta.name}
                             </div>
                           </button>
@@ -2715,48 +3789,17 @@ export default function App() {
                 </div>
               </div>
 
-              {/* CENTER: 5x5 Runic War Tablet */}
-              <div className="lg:col-span-5 flex flex-col gap-3" data-bingo-board>
-                <BingoCard
-                  card={playerCard}
-                  calledNumbers={calledNumberSet}
-                  wildMode={wildMode}
-                  scanActive={isScanActive}
-                  shieldActive={isShieldActive}
-                  cursedBallNumber={cursedAlert?.number ?? null}
-                  lockedUntil={lockedUntil}
-                  winningCellKeys={winningCellKeys}
-                  activeSkill={activeSkill}
-                  floatingScores={floatingScores}
-                  bingoBurstKey={bingoBurstKey}
-                  onCellClick={handleCellClick}
-                />
-
-                <button
-                  type="button"
-                  disabled={unclaimedPatterns.length === 0}
-                  onClick={handleClaimBingo}
-                  className={`w-full py-4 px-5 rounded-2xl font-display font-black text-base sm:text-lg tracking-wide transition-all flex items-center justify-center gap-2 border-b-[5px] ${
-                    unclaimedPatterns.length > 0
-                      ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-teal-950 text-stone-950 shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_0_28px_rgba(16,185,129,0.5)] active:translate-y-[3px] active:border-b-2'
-                      : 'bg-gradient-to-b from-[#231B26] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-400 cursor-not-allowed shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
-                  }`}
-                >
-                  <Award className="w-5 h-5" />
-                  <span>
-                    {unclaimedPatterns.length > 0
-                      ? `¡CANTAR BINGO! (${unclaimedPatterns
-                          .map((p) => p.name)
-                          .join(' + ')})`
-                      : 'Completa una línea, 4 esquinas o X'}
-                  </span>
-                </button>
-              </div>
-
               {/* RIGHT: Rival War Banner & Claimed Bingos */}
-              <div className="lg:col-span-3 flex flex-col gap-3.5">
-                <div data-rival-panel>
-                  <RivalPanel rival={rival} playerScore={score} nowMs={nowMs} />
+              <div className="lg:col-span-3 order-3 flex flex-col gap-3.5">
+                <div data-rival-panel className="relative">
+                  <RivalPanel
+                    rival={rival}
+                    playerScore={score}
+                    nowMs={nowMs}
+                    playerReaction={playerReaction}
+                    rivalReaction={rivalReaction}
+                    onSendEmote={handleSendEmote}
+                  />
                 </div>
 
                 <div className="rounded-[22px] p-[2px] bg-gradient-to-b from-emerald-400/45 via-stone-600/40 to-stone-950 shadow-[0_12px_26px_rgba(0,0,0,0.68)]">
@@ -2886,6 +3929,20 @@ export default function App() {
                       🏆 · +{roundSummary.coinsEarned} oro
                     </span>
                   </div>
+                  {roundSummary.bossClearedName && (
+                    <div className="flex justify-between font-bold text-amber-300">
+                      <span>Señor Derrotado</span>
+                      <span>{roundSummary.bossClearedName}</span>
+                    </div>
+                  )}
+                  {roundSummary.treasureGoldEarned && (
+                    <div className="flex justify-between font-bold text-amber-200">
+                      <span>Tesoros del Cartón</span>
+                      <span className="font-mono-tabular">
+                        +{roundSummary.treasureGoldEarned} oro 💎
+                      </span>
+                    </div>
+                  )}
                   {roundSummary.clanWarPointsEarned && roundSummary.clanTag && (
                     <div className="flex justify-between font-bold text-amber-200">
                       <span>Gloria para [{roundSummary.clanTag}]</span>
@@ -2925,7 +3982,7 @@ export default function App() {
                     onClick={
                       roundSummary.wasPvp
                         ? () => connectPvpSocket({ type: 'quick_pvp' })
-                        : startBotBattle
+                        : () => launchAiDuel(activeBoss)
                     }
                     className="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-700 hover:from-amber-200 hover:to-orange-600 border-b-[5px] border-amber-950 text-stone-950 font-display font-black text-sm sm:text-base shadow-[inset_0_2px_2px_rgba(255,255,255,0.65)] flex items-center justify-center gap-2 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                   >
@@ -2936,7 +3993,10 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPhase('LOBBY')}
+                    onClick={() => {
+                      setActiveBoss(null);
+                      setPhase('LOBBY');
+                    }}
                     className="py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#29202D] to-[#151018] hover:from-[#36293B] hover:to-[#1E1622] border border-amber-400/20 border-b-[5px] border-b-[#070509] text-[#FAF3E0] font-display font-bold text-sm sm:text-base transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap"
                   >
                     Volver al Bastión
@@ -2973,6 +4033,31 @@ export default function App() {
           profile={profile}
           onClaim={handleClaimDaily}
           onClose={() => setShowDailyRewards(false)}
+        />
+      )}
+
+      {showQuestsModal && (
+        <DailyQuestsModal
+          profile={profile}
+          quests={dailyQuestsState.quests}
+          onClaimQuest={handleClaimQuest}
+          onClose={() => setShowQuestsModal(false)}
+        />
+      )}
+
+      {showCampaignModal && (
+        <CampaignModal
+          profile={profile}
+          onChallengeBoss={startCampaignBoss}
+          onClose={() => setShowCampaignModal(false)}
+        />
+      )}
+
+      {showChronicleModal && (
+        <RoyalChronicleModal
+          profile={profile}
+          onSelectStamp={handleSelectDaubStamp}
+          onClose={() => setShowChronicleModal(false)}
         />
       )}
 

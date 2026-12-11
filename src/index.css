@@ -108,6 +108,164 @@
   animation: ember-rise 4.5s ease-out infinite;
 }
 
+@keyframes rival-shield-pulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(34, 211, 238, 0.35), 0 16px 34px rgba(0, 0, 0, 0.72);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 34px rgba(45, 212, 191, 0.78), 0 16px 36px rgba(0, 0, 0, 0.8);
+    transform: scale(1.012);
+  }
+}
+
+.animate-rival-shield-pulse {
+  animation: rival-shield-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes rival-freeze-pulse {
+  0%, 100% {
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.4), 0 16px 34px rgba(0, 0, 0, 0.72);
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.5px);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(103, 232, 249, 0.8), 0 16px 36px rgba(0, 0, 0, 0.82);
+    transform: translateX(1.5px);
+  }
+  75% {
+    transform: translateX(-1px);
+  }
+}
+
+.animate-rival-freeze-pulse {
+  animation: rival-freeze-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes rival-ink-pulse {
+  0%, 100% {
+    box-shadow: 0 0 16px rgba(129, 140, 248, 0.38), 0 16px 34px rgba(0, 0, 0, 0.72);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(168, 85, 247, 0.72), 0 16px 36px rgba(0, 0, 0, 0.82);
+    transform: scale(1.01);
+  }
+}
+
+.animate-rival-ink-pulse {
+  animation: rival-ink-pulse 1.45s ease-in-out infinite;
+}
+
+@keyframes rival-flash-sweep {
+  0% {
+    transform: translateX(-130%) skewX(-22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(230%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.animate-rival-flash-sweep {
+  animation: rival-flash-sweep 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes near-bingo-pulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.35), inset 0 0 8px rgba(251, 191, 36, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(252, 211, 77, 0.72), inset 0 0 14px rgba(251, 191, 36, 0.32);
+  }
+}
+
+.animate-near-bingo-pulse {
+  animation: near-bingo-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes golden-aura {
+  0%, 100% {
+    box-shadow: 0 0 22px rgba(245, 158, 11, 0.38), 0 24px 54px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(252, 211, 77, 0.65), 0 24px 54px rgba(0, 0, 0, 0.9);
+  }
+}
+
+.animate-golden-aura {
+  animation: golden-aura 1.8s ease-in-out infinite;
+}
+
+@keyframes rival-barrier-ripple {
+  0% {
+    transform: scale(0.28);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes rival-barrier-rune-flash {
+  0% {
+    transform: scale(0.5) rotate(-24deg);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1.08) rotate(8deg);
+    opacity: 0.98;
+  }
+  100% {
+    transform: scale(1.45) rotate(36deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rival-barrier-ambient {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-rival-barrier-ripple {
+  animation: rival-barrier-ripple 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-rival-barrier-ripple-d1 {
+  animation: rival-barrier-ripple 1.05s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-rival-barrier-ripple-d2 {
+  animation: rival-barrier-ripple 1.15s 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-rival-barrier-rune {
+  animation: rival-barrier-rune-flash 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-rival-barrier-ambient {
+  animation: rival-barrier-ambient 1.8s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-shake,
   .animate-pop-in,
@@ -116,7 +274,18 @@
   .animate-vfx-burst,
   .animate-spin-slow,
   .animate-rune-flash,
-  .animate-ember-rise {
+  .animate-ember-rise,
+  .animate-rival-shield-pulse,
+  .animate-rival-freeze-pulse,
+  .animate-rival-ink-pulse,
+  .animate-rival-flash-sweep,
+  .animate-near-bingo-pulse,
+  .animate-golden-aura,
+  .animate-rival-barrier-ripple,
+  .animate-rival-barrier-ripple-d1,
+  .animate-rival-barrier-ripple-d2,
+  .animate-rival-barrier-rune,
+  .animate-rival-barrier-ambient {
     animation: none !important;
   }
 }

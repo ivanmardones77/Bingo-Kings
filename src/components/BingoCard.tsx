@@ -1,16 +1,22 @@
 import React from 'react';
-import { Sparkles, Crosshair, Snowflake, Droplets, Shield } from 'lucide-react';
+import { Sparkles, Crosshair, Snowflake, Droplets, Shield, Gem } from 'lucide-react';
 import {
   BingoCell,
   BingoLetter,
+  DaubStampId,
   FloatingScore,
   SkillChallenge,
 } from '../types/game';
-import { BINGO_LETTERS } from '../utils/bingoEngine';
+import { BINGO_LETTERS, DAUB_STAMPS } from '../utils/bingoEngine';
 import { GAME_ASSETS } from '../utils/visualAssets';
 
 interface BingoCardProps {
   card: BingoCell[][];
+  cardIndex?: number;
+  cardLabel?: string;
+  compact?: boolean;
+  daubStamp?: DaubStampId;
+  isGoldenHour?: boolean;
   calledNumbers: Set<number>;
   wildMode: boolean;
   scanActive: boolean;
@@ -18,10 +24,16 @@ interface BingoCardProps {
   cursedBallNumber: number | null;
   lockedUntil: number;
   winningCellKeys: Set<string>;
+  nearBingoCellKeys?: Set<string>;
   activeSkill: SkillChallenge | null;
   floatingScores: FloatingScore[];
   bingoBurstKey: number;
-  onCellClick: (row: number, col: number, e: React.MouseEvent<HTMLButtonElement>) => void;
+  onCellClick: (
+    row: number,
+    col: number,
+    e: React.MouseEvent<HTMLButtonElement>,
+    cardIndex: number
+  ) => void;
 }
 
 const HEADER_3D_STYLE: Record<BingoLetter, string> = {
@@ -48,6 +60,11 @@ const WINNING_CHIP_GRADIENT =
 
 export function BingoCard({
   card,
+  cardIndex = 0,
+  cardLabel,
+  compact = false,
+  daubStamp = 'classic',
+  isGoldenHour = false,
   calledNumbers,
   wildMode,
   scanActive,
@@ -55,12 +72,15 @@ export function BingoCard({
   cursedBallNumber,
   lockedUntil,
   winningCellKeys,
+  nearBingoCellKeys,
   activeSkill,
   floatingScores,
   bingoBurstKey,
   onCellClick,
 }: BingoCardProps) {
   const isLocked = Date.now() < lockedUntil;
+  const isNearAnyBingo = (nearBingoCellKeys?.size || 0) > 0;
+  const stampMeta = DAUB_STAMPS.find((s) => s.id === daubStamp) || DAUB_STAMPS[0];
 
   return (
     /* Outer Forged Iron & Burnished Bronze Rim */
@@ -70,11 +90,13 @@ export function BingoCard({
           ? 'bg-gradient-to-b from-amber-200 via-amber-500 to-amber-900 shadow-[0_0_36px_rgba(251,191,36,0.48)]'
           : shieldActive
           ? 'bg-gradient-to-b from-cyan-200 via-sky-500 to-stone-900 shadow-[0_0_30px_rgba(56,189,248,0.4)]'
+          : isGoldenHour
+          ? 'bg-gradient-to-b from-yellow-200 via-amber-500 to-orange-900 animate-golden-aura'
           : 'bg-gradient-to-b from-amber-300/80 via-amber-700/60 to-stone-950'
       }`}
     >
       {/* Inner Forged War-Tablet Frame */}
-      <div className="relative rounded-[25px] bg-[#141016] p-3.5 sm:p-4 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative rounded-[25px] bg-[#141016] p-2.5 sm:p-4 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Nano Banana Pro Forged Iron & Bronze Filigree Frame */}
         <img
           src={GAME_ASSETS.bingoCardFrame}
@@ -101,19 +123,38 @@ export function BingoCard({
           />
         )}
 
+        {(cardLabel || isNearAnyBingo) && (
+          <div className="mb-1.5 flex items-center justify-between gap-2 relative z-10 px-0.5">
+            {cardLabel ? (
+              <span className="text-[11px] font-display font-black text-amber-200 tracking-wide drop-shadow">
+                {cardLabel}
+              </span>
+            ) : (
+              <span />
+            )}
+            {isNearAnyBingo && (
+              <span className="text-[10px] sm:text-[11px] font-display font-black text-amber-200 bg-amber-950/80 border border-amber-300/60 rounded-lg px-2 py-0.5 shadow-[0_0_12px_rgba(251,191,36,0.35)]">
+                ¡A 1 de Bingo!
+              </span>
+            )}
+          </div>
+        )}
+
         {shieldActive && (
-          <div className="mb-2 flex items-center justify-center gap-1.5 text-xs font-display font-extrabold text-cyan-200 bg-[#0D0A10]/85 border border-cyan-400/60 rounded-xl py-1 px-3 relative z-10 shadow">
+          <div className="mb-1.5 sm:mb-2 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold text-cyan-200 bg-[#0D0A10]/85 border border-cyan-400/60 rounded-xl py-1 px-3 relative z-10 shadow">
             <Shield className="w-3.5 h-3.5 text-cyan-300" />
             <span>Égida de Hierro Activa · Protegido contra maldiciones</span>
           </div>
         )}
 
         {/* Forged Heraldic B-I-N-G-O Header Plaques */}
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mb-2.5 relative z-10">
+        <div className={`grid grid-cols-5 gap-1 ${compact ? 'sm:gap-1.5 mb-1.5' : 'sm:gap-2 mb-1.5 sm:mb-2.5'} relative z-10`}>
           {BINGO_LETTERS.map((letter) => (
             <div
               key={letter}
-              className={`relative rounded-xl py-1.5 sm:py-2 text-center font-display text-lg sm:text-2xl font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${HEADER_3D_STYLE[letter]}`}
+              className={`relative rounded-lg sm:rounded-xl ${
+                compact ? 'py-1 sm:py-1.5 text-sm sm:text-lg' : 'py-1 sm:py-2 text-base sm:text-2xl'
+              } text-center font-display font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${HEADER_3D_STYLE[letter]}`}
             >
               <div
                 aria-hidden="true"
@@ -127,12 +168,14 @@ export function BingoCard({
         </div>
 
         {/* Recessed Obsidian Iron Grid Bed */}
-        <div className="rounded-2xl bg-[#0A080D]/90 p-1.5 sm:p-2 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+        <div className="rounded-xl sm:rounded-2xl bg-[#0A080D]/90 p-1 sm:p-2 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
+          <div className="grid grid-cols-5 gap-1 sm:gap-2">
             {card.map((row, rIdx) =>
               row.map((cell, cIdx) => {
                 const cellKey = `${rIdx}-${cIdx}`;
+                const domCellKey = `${cardIndex}-${rIdx}-${cIdx}`;
                 const isWinning = winningCellKeys.has(cellKey);
+                const isNearBingoCell = !cell.marked && Boolean(nearBingoCellKeys?.has(cellKey));
                 const isCalledUnmarked = !cell.marked && calledNumbers.has(cell.number);
                 const isCursedTarget =
                   cursedBallNumber !== null &&
@@ -140,6 +183,7 @@ export function BingoCard({
                   !cell.marked;
                 const isSkillCell =
                   activeSkill &&
+                  activeSkill.cardIndex === cardIndex &&
                   activeSkill.targetRow === rIdx &&
                   activeSkill.targetCol === cIdx &&
                   !cell.marked;
@@ -147,7 +191,7 @@ export function BingoCard({
                 const hasIce = (cell.iceHitsLeft || 0) > 0;
                 const canWildTarget = wildMode && !cell.marked && !hasInk && !hasIce;
                 const cellFloats = floatingScores.filter(
-                  (f) => f.row === rIdx && f.col === cIdx
+                  (f) => (f.cardIndex ?? 0) === cardIndex && f.row === rIdx && f.col === cIdx
                 );
 
                 // Tactile 3D Enamel Tile surface styling (zero amateur white!)
@@ -179,6 +223,12 @@ export function BingoCard({
                 } else if (scanActive && isCalledUnmarked) {
                   tileClass =
                     'bg-gradient-to-b from-[#0E2B4B] to-[#08192E] text-sky-100 border-b-[4px] border-sky-950 ring-2 ring-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.45)] active:translate-y-[2px] active:border-b-[2px]';
+                } else if (isNearBingoCell) {
+                  tileClass =
+                    'bg-gradient-to-b from-[#2E2210] to-[#171106] text-amber-50 border-b-[4px] border-amber-950 ring-2 ring-amber-300/80 animate-near-bingo-pulse active:translate-y-[2px] active:border-b-[2px]';
+                } else if (cell.isTreasure) {
+                  tileClass =
+                    'bg-gradient-to-b from-[#2C200C] to-[#161005] text-amber-100 border-b-[4px] border-amber-950 ring-1 ring-amber-300/75 shadow-[0_0_12px_rgba(245,158,11,0.3)] hover:brightness-115 active:translate-y-[2px] active:border-b-[2px]';
                 }
 
                 const chipBg = isWinning
@@ -191,11 +241,11 @@ export function BingoCard({
 
                 return (
                   <button
-                    key={cellKey}
-                    data-cell-key={cellKey}
+                    key={domCellKey}
+                    data-cell-key={domCellKey}
                     type="button"
                     disabled={isLocked && !canWildTarget && !isSkillCell && !hasInk && !hasIce}
-                    onClick={(e) => onCellClick(rIdx, cIdx, e)}
+                    onClick={(e) => onCellClick(rIdx, cIdx, e, cardIndex)}
                     aria-label={
                       hasInk
                         ? 'Casilla manchada con tinta, toca para limpiar'
@@ -203,9 +253,11 @@ export function BingoCard({
                         ? 'Casilla congelada, toca para romper hielo'
                         : cell.isFree
                         ? 'Casilla Libre'
-                        : `${cell.letter} ${cell.number}${cell.marked ? ' marcada' : ''}`
+                        : `${cell.letter} ${cell.number}${cell.marked ? ' marcada' : cell.isTreasure ? ' tesoro bendecido' : isNearBingoCell ? ' a una casilla de Bingo' : ''}`
                     }
-                    className={`relative aspect-square min-h-[46px] rounded-xl font-display font-extrabold text-lg sm:text-2xl flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 select-none overflow-hidden ${tileClass} ${
+                    className={`relative aspect-square ${
+                      compact ? 'min-h-[40px] rounded-lg text-base sm:text-lg' : 'min-h-[46px] rounded-xl text-lg sm:text-2xl'
+                    } font-display font-extrabold flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 select-none overflow-hidden ${tileClass} ${
                       cell.wrongShake ? 'animate-shake !bg-rose-950 !text-rose-200 !ring-2 !ring-rose-400' : ''
                     }`}
                   >
@@ -230,6 +282,18 @@ export function BingoCard({
                     )}
 
                     {/* Subtle Color Tint Overlay for Active Tactical States on Enamel Tile */}
+                    {showEnamelTexture && cell.isTreasure && !isNearBingoCell && !canWildTarget && !isSkillCell && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-300/22 via-transparent to-orange-500/18"
+                      />
+                    )}
+                    {showEnamelTexture && isNearBingoCell && !canWildTarget && !isSkillCell && !(scanActive && isCalledUnmarked) && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-amber-400/16"
+                      />
+                    )}
                     {showEnamelTexture && (scanActive && isCalledUnmarked) && (
                       <div
                         aria-hidden="true"
@@ -315,7 +379,7 @@ export function BingoCard({
                       /* 3D Glossy Dauber Gem Stamp */
                       <div
                         style={{ background: chipBg }}
-                        className={`relative z-10 w-[84%] h-[84%] rounded-full flex items-center justify-center shadow-[inset_-2px_-3px_6px_rgba(0,0,0,0.45),inset_2px_2px_4px_rgba(255,255,255,0.55),0_3px_8px_rgba(0,0,0,0.65)] border ${
+                        className={`relative z-10 w-[84%] h-[84%] rounded-full flex items-center justify-center shadow-[inset_-2px_-3px_6px_rgba(0,0,0,0.45),inset_2px_2px_4px_rgba(255,255,255,0.55),0_3px_8px_rgba(0,0,0,0.65)] border overflow-hidden ${
                           isWinning
                             ? 'border-emerald-200 ring-2 ring-emerald-300/85'
                             : cell.markedByWild
@@ -328,8 +392,16 @@ export function BingoCard({
                           aria-hidden="true"
                           className="pointer-events-none absolute top-[10%] left-[18%] w-[45%] h-[22%] rounded-full bg-gradient-to-b from-white/70 to-white/0 -rotate-[22deg]"
                         />
+                        {stampMeta.id !== 'classic' && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg sm:text-2xl opacity-30 select-none"
+                          >
+                            {stampMeta.symbol}
+                          </span>
+                        )}
                         <span
-                          className={`relative z-10 font-mono-tabular font-black text-base sm:text-xl tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] ${
+                          className={`relative z-10 font-mono-tabular font-black text-base sm:text-xl tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${
                             cell.markedByWild && !isWinning ? 'text-slate-950' : 'text-white'
                           }`}
                         >
@@ -337,9 +409,20 @@ export function BingoCard({
                         </span>
                       </div>
                     ) : (
-                      <span className="relative z-10 font-mono-tabular font-black text-[1.15rem] sm:text-[1.6rem] tracking-tight text-[#FFFDF5] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+                      <span
+                        className={`relative z-10 font-mono-tabular font-black ${
+                          compact ? 'text-base sm:text-lg' : 'text-[1.15rem] sm:text-[1.6rem]'
+                        } tracking-tight text-[#FFFDF5] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]`}
+                      >
                         {cell.number}
                       </span>
+                    )}
+
+                    {cell.isTreasure && !cell.marked && !hasInk && !hasIce && (
+                      <Gem
+                        className="absolute top-1 left-1 w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300 z-10 drop-shadow-[0_0_5px_rgba(251,191,36,0.85)]"
+                        aria-hidden="true"
+                      />
                     )}
 
                     {canWildTarget && (
@@ -353,6 +436,15 @@ export function BingoCard({
                     {isCursedTarget && !hasInk && !hasIce && (
                       <span className="absolute top-0.5 right-1 text-[11px] z-10" aria-hidden="true">
                         💀
+                      </span>
+                    )}
+
+                    {isNearBingoCell && !isCursedTarget && !canWildTarget && !isSkillCell && !hasInk && !hasIce && (
+                      <span
+                        className="absolute top-1 right-1 text-[10px] leading-none text-amber-300 z-10 drop-shadow"
+                        aria-hidden="true"
+                      >
+                        ✦
                       </span>
                     )}
 

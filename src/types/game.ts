@@ -38,12 +38,80 @@ export interface BingoCell {
   number: number; // 0 for FREE
   isFree: boolean;
   marked: boolean;
+  isTreasure?: boolean;
   markedByWild?: boolean;
   markedAt?: number;
   justMarked?: boolean;
   wrongShake?: boolean;
   inkHitsLeft?: number; // >0 means obscured by rival ink attack, tap to scrub
   iceHitsLeft?: number; // >0 means frosted by rival freeze attack, tap to crack
+}
+
+export type DaubStampId = 'classic' | 'swords' | 'crown' | 'chalice' | 'dragon';
+
+export interface DaubStampMeta {
+  id: DaubStampId;
+  name: string;
+  symbol: string;
+  minWins: number;
+  rankTitle: string;
+}
+
+export interface CampaignBoss {
+  stage: number; // 1..5
+  id: string;
+  name: string;
+  title: string;
+  avatarId: string;
+  trophies: number;
+  league: string;
+  skillFactor: number;
+  arenaMode: ArenaMode;
+  ruleLabel: string;
+  startManaBonus: number;
+  attackFreqMult: number;
+  goldMult: number;
+  rewardCoins: number;
+  rewardTrophies: number;
+  rewardTokens: number;
+}
+
+export interface DailyBlessing {
+  id: string;
+  name: string;
+  effectDesc: string;
+  manaSpeedMult: number;
+  passiveManaPerSec: number;
+  scoreMult: number;
+  goldMult: number;
+  perfectWindowBonusMs: number;
+  startManaBonus: number;
+  bingoMult: number;
+}
+
+export interface MatchHistoryEntry {
+  id: string;
+  playedAt: number;
+  opponentName: string;
+  arenaName: string;
+  playerScore: number;
+  rivalScore: number;
+  won: boolean;
+  draw: boolean;
+  bingosCount: number;
+  perfects: number;
+  wasPvp: boolean;
+  bossStage?: number;
+}
+
+export interface PlayerStats {
+  totalPerfects: number;
+  totalBingos: number;
+  totalDaubs: number;
+  totalTreasures: number;
+  totalCoinsEarned: number;
+  bestWinStreak: number;
+  highestCombo: number;
 }
 
 export interface CalledBall {
@@ -58,6 +126,7 @@ export interface BingoPattern {
   name: string;
   points: number;
   cells: [number, number][];
+  cardIndex?: number;
 }
 
 export interface FloatingScore {
@@ -66,6 +135,7 @@ export interface FloatingScore {
   color: string;
   row: number;
   col: number;
+  cardIndex?: number;
 }
 
 export interface SkillChallenge {
@@ -73,6 +143,7 @@ export interface SkillChallenge {
   type: 'TAP_HIGHEST' | 'RAPID_CHARGE';
   title: string;
   instruction: string;
+  cardIndex: number;
   targetRow: number;
   targetCol: number;
   clicksRequired: number;
@@ -97,6 +168,7 @@ export interface RivalState {
   frozenUntil: number;
   inkedUntil: number;
   shieldedUntil: number;
+  shieldImpactAt?: number;
   lastActionText: string;
   nearBingo: boolean;
   isHumanPvp?: boolean;
@@ -129,6 +201,33 @@ export interface ActiveRelicBonuses {
   startManaBonus: number;
 }
 
+export type DailyQuestMetric =
+  | 'matches_played'
+  | 'matches_won'
+  | 'perfect_daubs'
+  | 'spells_cast'
+  | 'diagonal_bingos'
+  | 'bingos_claimed'
+  | 'cursed_purified';
+
+export interface DailyQuestItem {
+  id: string;
+  title: string;
+  description: string;
+  metric: DailyQuestMetric;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  rewardTokens: number;
+  rewardWarPoints: number;
+  claimed: boolean;
+}
+
+export interface DailyQuestsState {
+  date: string;
+  quests: DailyQuestItem[];
+}
+
 export interface PlayerProfile {
   clientId: string;
   name: string;
@@ -145,6 +244,13 @@ export interface PlayerProfile {
   freePowerTokens: number;
   loadout: PowerUpId[]; // 3 selected power-ups
   equippedRelics?: RelicId[]; // up to 2 passive Mythic Relics
+  relicLevels?: Partial<Record<RelicId, number>>; // level 1..5 per relic
+  dailyQuests?: DailyQuestsState;
+  preferredCardCount?: 1 | 2;
+  daubStamp?: DaubStampId;
+  campaignStage?: number; // 0..5 defeated lords
+  stats?: PlayerStats;
+  matchHistory?: MatchHistoryEntry[];
   clanId?: string | null;
 }
 

@@ -759,6 +759,11 @@ async function bootstrap() {
           type: 'opponent_shielded',
           attackType: msg.attackType,
         });
+      } else if (type === 'emote') {
+        sendJson(opp.ws, {
+          type: 'opponent_emote',
+          text: String(msg.text || '').slice(0, 48),
+        });
       } else if (type === 'claim_blackout') {
         room.status = 'ended';
         room.players.forEach((p) =>
