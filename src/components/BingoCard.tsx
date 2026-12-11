@@ -96,7 +96,7 @@ export function BingoCard({
       }`}
     >
       {/* Inner Forged War-Tablet Frame */}
-      <div className="relative rounded-[25px] bg-[#141016] p-2.5 sm:p-4 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative rounded-[25px] bg-[#141016] p-2 sm:p-3 shadow-[inset_0_2px_6px_rgba(255,225,160,0.2),inset_0_-8px_20px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Nano Banana Pro Forged Iron & Bronze Filigree Frame */}
         <img
           src={GAME_ASSETS.bingoCardFrame}
@@ -148,12 +148,12 @@ export function BingoCard({
         )}
 
         {/* Forged Heraldic B-I-N-G-O Header Plaques */}
-        <div className={`grid grid-cols-5 gap-1 ${compact ? 'sm:gap-1.5 mb-1.5' : 'sm:gap-2 mb-1.5 sm:mb-2.5'} relative z-10`}>
+        <div className={`grid grid-cols-5 gap-1 ${compact ? 'sm:gap-1.5 mb-1' : 'sm:gap-1.5 mb-1 sm:mb-1.5'} relative z-10`}>
           {BINGO_LETTERS.map((letter) => (
             <div
               key={letter}
               className={`relative rounded-lg sm:rounded-xl ${
-                compact ? 'py-1 sm:py-1.5 text-sm sm:text-lg' : 'py-1 sm:py-2 text-base sm:text-2xl'
+                compact ? 'py-0.5 sm:py-1 text-sm sm:text-base' : 'py-1 sm:py-1.5 text-base sm:text-xl'
               } text-center font-display font-black text-[#FFF7E2] tracking-wider select-none shadow-[inset_0_2px_2px_rgba(255,245,215,0.4),0_5px_12px_rgba(0,0,0,0.7)] overflow-hidden ${HEADER_3D_STYLE[letter]}`}
             >
               <div
@@ -168,8 +168,8 @@ export function BingoCard({
         </div>
 
         {/* Recessed Obsidian Iron Grid Bed */}
-        <div className="rounded-xl sm:rounded-2xl bg-[#0A080D]/90 p-1 sm:p-2 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
-          <div className="grid grid-cols-5 gap-1 sm:gap-2">
+        <div className="rounded-xl sm:rounded-2xl bg-[#0A080D]/90 p-1 sm:p-1.5 shadow-[inset_0_5px_14px_rgba(0,0,0,0.9)] border border-amber-400/35 relative z-10">
+          <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
             {card.map((row, rIdx) =>
               row.map((cell, cIdx) => {
                 const cellKey = `${rIdx}-${cIdx}`;
@@ -256,7 +256,7 @@ export function BingoCard({
                         : `${cell.letter} ${cell.number}${cell.marked ? ' marcada' : cell.isTreasure ? ' tesoro bendecido' : isNearBingoCell ? ' a una casilla de Bingo' : ''}`
                     }
                     className={`relative aspect-square ${
-                      compact ? 'min-h-[40px] rounded-lg text-base sm:text-lg' : 'min-h-[46px] rounded-xl text-lg sm:text-2xl'
+                      compact ? 'min-h-[38px] rounded-lg text-base sm:text-lg' : 'min-h-[42px] rounded-lg sm:rounded-xl text-lg sm:text-xl'
                     } font-display font-extrabold flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 select-none overflow-hidden ${tileClass} ${
                       cell.wrongShake ? 'animate-shake !bg-rose-950 !text-rose-200 !ring-2 !ring-rose-400' : ''
                     }`}
@@ -411,7 +411,7 @@ export function BingoCard({
                     ) : (
                       <span
                         className={`relative z-10 font-mono-tabular font-black ${
-                          compact ? 'text-base sm:text-lg' : 'text-[1.15rem] sm:text-[1.6rem]'
+                          compact ? 'text-base sm:text-lg' : 'text-[1.1rem] sm:text-[1.45rem]'
                         } tracking-tight text-[#FFFDF5] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]`}
                       >
                         {cell.number}

@@ -28,18 +28,18 @@ const SIZE_STYLES = {
     shadow: 'w-7 h-1.5 -bottom-1',
   },
   md: {
-    outer: 'w-14 h-14',
-    medallion: 'w-9 h-9',
-    letter: 'text-[9px]',
-    number: 'text-base',
-    shadow: 'w-11 h-2 -bottom-1.5',
+    outer: 'w-12 h-12 sm:w-14 sm:h-14',
+    medallion: 'w-8 h-8 sm:w-9 sm:h-9',
+    letter: 'text-[8px] sm:text-[9px]',
+    number: 'text-sm sm:text-base',
+    shadow: 'w-10 h-2 -bottom-1.5',
   },
   lg: {
-    outer: 'w-20 h-20 sm:w-22 sm:h-22',
-    medallion: 'w-13 h-13 sm:w-14 sm:h-14',
-    letter: 'text-[10px] sm:text-[11px]',
-    number: 'text-2xl sm:text-3xl',
-    shadow: 'w-16 h-2.5 -bottom-2',
+    outer: 'w-16 h-16 sm:w-[70px] sm:h-[70px]',
+    medallion: 'w-11 h-11 sm:w-12 sm:h-12',
+    letter: 'text-[9px] sm:text-[10px]',
+    number: 'text-xl sm:text-2xl',
+    shadow: 'w-13 h-2 -bottom-1.5',
   },
 };
 

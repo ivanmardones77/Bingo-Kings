@@ -2365,12 +2365,12 @@ export default function App() {
       {/* 3-Zone Forged Iron & Burnished Bronze Marquee Bar */}
       <header
         className={`w-full border-b-2 border-amber-400/35 bg-gradient-to-b from-[#231926]/95 via-[#161119]/95 to-[#0D0A10]/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.75)] z-30 ${
-          phase === 'PLAYING' ? 'relative lg:sticky lg:top-0' : 'sticky top-0'
+          phase === 'PLAYING' ? 'relative' : 'sticky top-0'
         }`}
       >
         <div
           className={`max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-8 ${
-            phase === 'PLAYING' ? 'h-12 sm:h-16' : 'h-16'
+            phase === 'PLAYING' ? 'h-11 sm:h-12' : 'h-16'
           }`}
         >
           <button
@@ -2498,7 +2498,7 @@ export default function App() {
       <main
         className={`relative z-10 flex-1 w-full max-w-7xl mx-auto flex flex-col ${
           phase === 'PLAYING'
-            ? 'px-2.5 sm:px-6 py-2 sm:py-4'
+            ? 'px-2 sm:px-5 py-1 sm:py-2'
             : 'px-4 sm:px-6 py-4 sm:py-6'
         }`}
       >
@@ -3323,26 +3323,26 @@ export default function App() {
 
         {/* ================= PLAYING ARENA ================= */}
         {phase === 'PLAYING' && rival && (
-          <div className="flex-1 flex flex-col gap-2 sm:gap-3">
+          <div className="flex-1 flex flex-col gap-1.5 sm:gap-2">
             {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
-            <div className="rounded-[18px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
-              <div className="rounded-[16px] sm:rounded-[20px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-4 py-1.5 sm:py-2.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
-                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
-                    <div className="text-[9px] sm:text-[10px] font-display font-bold text-stone-400">
+            <div className="rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
+              <div className="rounded-[14px] sm:rounded-[18px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0">
+                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2 sm:px-3 py-0.5 sm:py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <div className="text-[9px] font-display font-bold text-stone-400 leading-none">
                       Gloria · <span className="hidden sm:inline">{activeArena.name}</span>
                     </div>
-                    <div className="font-mono-tabular font-black text-base sm:text-2xl text-[#FAF3E0] leading-tight">
+                    <div className="font-mono-tabular font-black text-sm sm:text-xl text-[#FAF3E0] leading-tight mt-0.5">
                       {score.toLocaleString('es-ES')}
                     </div>
                   </div>
 
-                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
-                    <div className="text-[9px] sm:text-[10px] font-display font-bold text-stone-400">
+                  <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2 sm:px-3 py-0.5 sm:py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <div className="text-[9px] font-display font-bold text-stone-400 leading-none">
                       Furia
                     </div>
                     <div
-                      className={`font-display font-extrabold text-xs sm:text-lg flex items-center gap-1 leading-tight ${
+                      className={`font-display font-extrabold text-xs sm:text-base flex items-center gap-1 leading-tight mt-0.5 ${
                         combo >= 6
                           ? 'text-orange-300'
                           : combo >= 3
@@ -3350,7 +3350,7 @@ export default function App() {
                           : 'text-stone-200'
                       }`}
                     >
-                      <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400" />
+                      <Flame className="w-3.5 h-3.5 text-orange-400" />
                       <span className="font-mono-tabular">
                         {combo >= 9
                           ? '×2.5'
@@ -3364,7 +3364,7 @@ export default function App() {
                   </div>
 
                   {/* Visible Equipped Mythic Relics Medallions */}
-                  <div className="hidden sm:flex rounded-xl bg-[#09070B] border border-amber-400/25 px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] items-center gap-2.5">
+                  <div className="hidden sm:flex rounded-xl bg-[#09070B] border border-amber-400/25 px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] items-center gap-2">
                     <div className="flex items-center -space-x-1.5 shrink-0">
                       {equippedRelicIds.map((rId) => {
                         const relic = MYTHIC_RELICS.find((r) => r.id === rId);
@@ -3373,36 +3373,36 @@ export default function App() {
                           <div
                             key={relic.id}
                             title={`${relic.name}: ${relic.effectDesc}`}
-                            className="w-8 h-8 rounded-lg p-[1.5px] bg-gradient-to-b from-amber-200 to-amber-700 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
+                            className="w-6 h-6 sm:w-7 sm:h-7 rounded-md p-[1.5px] bg-gradient-to-b from-amber-200 to-amber-700 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
                           >
                             <img
                               src={GAME_ASSETS[relic.imageKey]}
                               alt={relic.name}
                               referrerPolicy="no-referrer"
-                              className="w-full h-full rounded-[6px] object-cover"
+                              className="w-full h-full rounded-[4px] object-cover"
                             />
                           </div>
                         );
                       })}
                     </div>
                     <div className="leading-tight">
-                      <div className="text-[10px] font-display font-bold text-amber-200/90">
+                      <div className="text-[9px] font-display font-bold text-amber-200/90">
                         {dailyBlessing.name}
                       </div>
-                      <div className="text-[11px] font-mono-tabular font-black text-cyan-300 whitespace-nowrap">
+                      <div className="text-[10px] font-mono-tabular font-black text-cyan-300 whitespace-nowrap">
                         +{effectivePassiveMana.toFixed(1)}⚡/s · +{Math.round((effectiveScoreMult - 1) * 100)}% pts
                       </div>
                     </div>
                   </div>
 
                   {isGoldenHour && (
-                    <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-[11px] sm:text-xs shadow-[0_0_16px_rgba(251,191,36,0.55)]">
+                    <div className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 border-b-[2px] border-amber-950 text-stone-950 font-display font-black text-[10px] sm:text-xs shadow-[0_0_16px_rgba(251,191,36,0.55)]">
                       Hora Dorada · ×2
                     </div>
                   )}
 
                   {isDoubleActive && (
-                    <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-gradient-to-b from-amber-300 to-amber-600 border-b-[3px] border-amber-950 text-stone-950 font-display font-black text-[11px] sm:text-xs shadow">
+                    <div className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-gradient-to-b from-amber-300 to-amber-600 border-b-[2px] border-amber-950 text-stone-950 font-display font-black text-[10px] sm:text-xs shadow">
                       2× · {Math.ceil((doubleUntil - nowMs) / 1000)}s
                     </div>
                   )}
@@ -3410,7 +3410,7 @@ export default function App() {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <div
-                    className={`flex items-center gap-1.5 sm:gap-2 font-mono-tabular font-black text-sm sm:text-xl px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
+                    className={`flex items-center gap-1.5 font-mono-tabular font-black text-sm sm:text-lg px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border shadow-[inset_0_3px_8px_rgba(0,0,0,0.85)] ${
                       timeLeftSec <= 15
                         ? 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.35)]'
                         : 'bg-[#09070B] border-amber-400/20 text-[#FAF3E0]'
@@ -3426,35 +3426,43 @@ export default function App() {
               </div>
             </div>
 
-            {/* Attack / Shield Toast */}
+            {/* Non-shifting Floating Attack / Shield Toast */}
             {attackToast && (
-              <div className="rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-700/35 via-amber-500/25 to-amber-700/35 border border-amber-300/70 border-b-[3px] border-b-amber-900 px-3 py-1.5 text-xs sm:text-sm font-display font-extrabold text-amber-100 text-center shadow-lg animate-pop-in">
-                {attackToast}
+              <div className="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-none w-[min(92vw,440px)]">
+                <div className="rounded-xl bg-[#1A121D]/95 border border-amber-300/75 border-b-[3px] border-b-amber-900 px-3.5 py-1.5 text-xs sm:text-sm font-display font-extrabold text-amber-100 text-center shadow-[0_12px_28px_rgba(0,0,0,0.85)] animate-pop-in">
+                  {attackToast}
+                </div>
               </div>
             )}
 
             {/* Main 3-Column Responsive Arena:
                 On Mobile (<lg): Center Play Stack (Balls ABOVE Card -> Card -> Bingo CTA) FIRST, then Mana/Spells, then Rival.
                 On Desktop (lg+): Left (Mana/Spells), Center (Balls ALWAYS directly above Card -> Card(s) -> Bingo CTA), Right (Rival + Claimed). */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-start">
               {/* CENTER PLAY STACK (order-1 on mobile, center on desktop) */}
               <div
                 className={`${
                   playerCards.length > 1 ? 'lg:col-span-6' : 'lg:col-span-5'
-                } order-1 lg:order-2 flex flex-col gap-2 sm:gap-2.5`}
+                } order-1 lg:order-2 flex flex-col gap-1.5 sm:gap-2`}
               >
                 {/* 3D Bronze & Crimson Velvet Orb Hopper — ALWAYS directly above the Bingo Card */}
-                <div className="rounded-[20px] sm:rounded-[22px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-2xl">
-                  <div className="rounded-[18px] sm:rounded-[20px] bg-gradient-to-b from-[#251A28] to-[#110C14] px-2.5 py-2 sm:p-3 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.72)] flex items-center justify-between gap-2 sm:gap-3">
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <div
+                  className={`rounded-[18px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-700/45 to-stone-950 shadow-2xl w-full mx-auto ${
+                    playerCards.length === 1
+                      ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
+                      : ''
+                  }`}
+                >
+                  <div className="rounded-[16px] sm:rounded-[18px] bg-gradient-to-b from-[#251A28] to-[#110C14] px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.72)] flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                       {currentBall ? (
-                        <div className="relative flex items-center justify-center shrink-0 p-1.5 sm:p-2">
+                        <div className="relative flex items-center justify-center shrink-0 p-1 sm:p-1.5">
                           <div className="sm:hidden">
                             <NextBallProgressRing
                               calledAt={currentBall.calledAt}
                               intervalMs={matchBallIntervalMs}
                               isCursed={currentBall.isCursed}
-                              sizePx={68}
+                              sizePx={58}
                             />
                             <BingoBall3D
                               key={`m-${currentBall.number}`}
@@ -3470,7 +3478,7 @@ export default function App() {
                               calledAt={currentBall.calledAt}
                               intervalMs={matchBallIntervalMs}
                               isCursed={currentBall.isCursed}
-                              sizePx={98}
+                              sizePx={82}
                             />
                             <BingoBall3D
                               key={`d-${currentBall.number}`}
@@ -3487,7 +3495,7 @@ export default function App() {
                               alt=""
                               referrerPolicy="no-referrer"
                               aria-hidden="true"
-                              className="pointer-events-none absolute -inset-2 w-20 h-20 sm:w-28 sm:h-28 object-cover mix-blend-screen animate-spin-slow"
+                              className="pointer-events-none absolute -inset-2 w-16 h-16 sm:w-24 sm:h-24 object-cover mix-blend-screen animate-spin-slow"
                             />
                           )}
                         </div>
@@ -3542,7 +3550,13 @@ export default function App() {
 
                 {/* Cursed Orb Alert (compact inline strip directly between balls and card) */}
                 {cursedAlert && (
-                  <div className="rounded-xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 px-3 py-1.5 flex items-center justify-between gap-2 shadow-md animate-pop-in">
+                  <div
+                    className={`rounded-xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
+                      playerCards.length === 1
+                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
+                        : ''
+                    }`}
+                  >
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Skull className="w-4 h-4 text-rose-300 shrink-0" />
                       <span className="text-xs font-display font-bold text-[#FAF3E0] truncate">
@@ -3559,7 +3573,13 @@ export default function App() {
 
                 {/* Active Skill Challenge Banner (compact inline strip) */}
                 {activeSkill && (
-                  <div className="rounded-xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 px-3 py-1.5 flex items-center justify-between gap-2 shadow-md animate-pop-in">
+                  <div
+                    className={`rounded-xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
+                      playerCards.length === 1
+                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
+                        : ''
+                    }`}
+                  >
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
                       <span className="text-xs font-display font-bold text-emerald-100 truncate">
@@ -3627,8 +3647,8 @@ export default function App() {
                   data-bingo-board
                   className={
                     playerCards.length > 1
-                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5'
-                      : ''
+                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5 w-full mx-auto max-w-[min(100%,calc(100dvh-295px))] xl:max-w-none'
+                      : 'w-full mx-auto max-w-[min(100%,calc(100dvh-258px))] sm:max-w-[min(100%,calc(100dvh-305px))] lg:max-w-[clamp(300px,calc(100dvh-325px),440px)]'
                   }
                 >
                   {playerCards.map((cGrid, idx) => {
@@ -3672,7 +3692,11 @@ export default function App() {
                   type="button"
                   disabled={unclaimedPatterns.length === 0}
                   onClick={handleClaimBingo}
-                  className={`w-full py-3 sm:py-4 px-5 rounded-2xl font-display font-black text-sm sm:text-lg tracking-wide transition-all flex items-center justify-center gap-2 border-b-[5px] ${
+                  className={`w-full mx-auto ${
+                    playerCards.length === 1
+                      ? 'max-w-[min(100%,calc(100dvh-258px))] sm:max-w-[min(100%,calc(100dvh-305px))] lg:max-w-[clamp(300px,calc(100dvh-325px),440px)]'
+                      : ''
+                  } py-2.5 sm:py-3 px-4 rounded-xl sm:rounded-2xl font-display font-black text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 border-b-[4px] sm:border-b-[5px] ${
                     unclaimedPatterns.length > 0
                       ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 hover:from-emerald-200 hover:to-teal-600 border-teal-950 text-stone-950 shadow-[inset_0_2px_2px_rgba(255,255,255,0.65),0_0_28px_rgba(16,185,129,0.5)] active:translate-y-[3px] active:border-b-2'
                       : 'bg-gradient-to-b from-[#231B26] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-400 cursor-not-allowed shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
@@ -3812,7 +3836,7 @@ export default function App() {
                         Ninguna aún · Encadena formaciones para multiplicar tu gloria.
                       </div>
                     ) : (
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
                         {claimedPatterns.map((p) => (
                           <div
                             key={p.id}
