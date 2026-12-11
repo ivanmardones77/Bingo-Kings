@@ -117,6 +117,7 @@ import './royal-forge14.css';
 import './royal-adventure15.css';
 import './royal-legends16.css';
 import './royal-worlds17.css';
+import './royal-immersion20.css';
 import { RoyalWorldLayer } from './components/RoyalWorld';
 import { worldForEncounter, readWorldOptions, writeWorldOptions, normalizeWorldOptions } from './utils/worldsModel';
 import type { WorldOptions } from './utils/worldsModel';
@@ -3939,6 +3940,8 @@ export default function App() {
                     rival={rival}
                     playerScore={score}
                     nowMs={nowMs}
+                    playerBingos={claimedPatterns.length}
+                    legendView={legend?.view}
                     playerReaction={playerReaction}
                     rivalReaction={rivalReaction}
                     onSendEmote={handleSendEmote}
@@ -3980,7 +3983,7 @@ export default function App() {
 
         {/* ================= ROUND OVER ================= */}
         {phase === 'ROUND_OVER' && roundSummary && (
-          <div data-royal-view="results" data-royal-result={roundSummary.won ? 'win' : 'loss'} className="flex-1 flex items-center justify-center py-6">
+          <div data-royal-view="results" data-royal-result={roundSummary.won ? 'win' : roundSummary.draw ? 'draw' : 'loss'} className="flex-1 flex items-center justify-center py-6">
             <div className="royal-stage-panel w-full max-w-lg rounded-[28px] p-[3px] bg-gradient-to-b from-amber-300/80 via-amber-600/45 to-stone-950 shadow-[0_28px_64px_rgba(0,0,0,0.88)] animate-pop-in">
               <div className="rounded-[25px] bg-gradient-to-b from-[#261B29]/95 via-[#17121B]/95 to-[#0D0A10]/95 backdrop-blur-md p-6 sm:p-8 shadow-[inset_0_2px_4px_rgba(255,220,165,0.18)] text-center relative overflow-hidden">
                 {roundSummary.won && (
@@ -4002,7 +4005,7 @@ export default function App() {
                   <div className="w-full h-full rounded-[14px] overflow-hidden bg-[#09070B]">
                     <img
                       src={royalCrest}
-                      alt="Blasón de Victoria"
+                      alt=""
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />

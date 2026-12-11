@@ -1,4 +1,6 @@
-import { RoyalChampionArt } from './RoyalChampionArt';
+import { RoyalChampionArt, resolveChampionArt } from './RoyalChampionArt';
+import { RoyalRivalActing } from './RoyalRivalActing';
+import type { LegendView } from '../utils/legendsModel';
 import { Snowflake, AlertTriangle, Trophy, Droplets, Shield, MessageSquare } from 'lucide-react';
 import { RivalState } from '../types/game';
 import { AVATARS, BATTLE_EMOTES } from '../utils/bingoEngine';
@@ -8,6 +10,8 @@ interface RivalPanelProps {
   rival: RivalState;
   playerScore: number;
   nowMs: number;
+  playerBingos?: number;
+  legendView?: LegendView;
   playerReaction?: string | null;
   rivalReaction?: string | null;
   onSendEmote?: (text: string) => void;
@@ -17,6 +21,8 @@ export function RivalPanel({
   rival,
   playerScore,
   nowMs,
+  playerBingos = 0,
+  legendView,
   playerReaction,
   rivalReaction,
   onSendEmote,
@@ -38,6 +44,7 @@ export function RivalPanel({
     : 0;
 
   const avatar = AVATARS.find((a) => a.id === rival.profile.avatarId) || AVATARS[0];
+  const actor = resolveChampionArt(rival.profile.name, avatar.id, Boolean(rival.isHumanPvp));
   const totalMarked = rival.card.flat().filter((c) => c.marked).length;
   const scoreLead = playerScore - rival.score;
 
@@ -124,6 +131,13 @@ export function RivalPanel({
               className={`royal-rival-portrait relative w-11 h-11 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-300/50 shadow-[inset_0_2px_3px_rgba(255,255,255,0.4),0_4px_10px_rgba(0,0,0,0.55)] flex items-center justify-center text-lg shrink-0`}
             >
               <RoyalChampionArt name={rival.profile.name} avatarId={avatar.id} isHuman={Boolean(rival.isHumanPvp)} eager />
+              {actor && <RoyalRivalActing key={actor.id} sample={{
+                id: actor.id, enabled: !rival.isHumanPvp, now: nowMs,
+                playerBingos, rivalBingos: rival.bingosClaimed,
+                frozenUntil: rival.frozenUntil, inkedUntil: rival.inkedUntil,
+                shieldedUntil: rival.shieldedUntil, shieldImpactAt: rival.shieldImpactAt,
+                legendStatus: legendView?.status, legendIndex: legendView?.index,
+              }} />}
               {isShielded && (
                 <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-cyan-400 text-stone-950 border border-white/70 flex items-center justify-center shadow animate-pulse">
                   <Shield className="w-3 h-3" />
