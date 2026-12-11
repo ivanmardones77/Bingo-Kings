@@ -138,6 +138,8 @@ import { equipCosmetic } from './utils/cosmeticsModel';
 import { SplashScreen } from './components/SplashScreen';
 import { TutorialModal } from './components/TutorialModal';
 import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
+import { BlackjackScreen } from './components/BlackjackScreen';
+import type { DisciplineId } from './kingdom/kingdomCore';
 
 const TUTORIAL_DONE_KEY = 'bingo_kings_tutorial_done';
 
@@ -188,6 +190,7 @@ export default function App() {
   );
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack'>('bingo');
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -200,8 +203,11 @@ export default function App() {
   const [showCalledBoardModal, setShowCalledBoardModal] = useState(false);
   const [showClansModal, setShowClansModal] = useState(false);
 
-  const handleEnterFromSplash = useCallback(() => {
+  const handleEnterFromSplash = useCallback((discipline: DisciplineId) => {
     setShowSplash(false);
+    if (discipline === 'poker') return;
+    setGameMode(discipline);
+    if (discipline === 'blackjack') return;
     try {
       if (localStorage.getItem(TUTORIAL_DONE_KEY) !== '1') {
         setShowTutorialModal(true);
@@ -2598,6 +2604,10 @@ export default function App() {
   const isGoldenHour = phase === 'PLAYING' && timeLeftSec > 0 && timeLeftSec <= 20;
   const kingdomProgress = adventureSummary(profile);
   const nextCampaignBoss = nextAdventureNode(profile);
+
+  if (gameMode === 'blackjack') {
+    return <BlackjackScreen onExit={() => setGameMode('bingo')} />;
+  }
 
   return (
     <div onErrorCapture={(event) => { const target = event.target; if (target instanceof HTMLImageElement && (target.alt === '' || target.getAttribute('aria-hidden') === 'true' || target.closest('[aria-hidden="true"]'))) target.dataset.royalImageFailed = 'true'; }} onLoadCapture={(event) => { if (event.target instanceof HTMLImageElement) delete event.target.dataset.royalImageFailed; }} data-royal-stage={phase} data-royal-lobby-active={phase === 'LOBBY' ? 'true' : undefined} className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">

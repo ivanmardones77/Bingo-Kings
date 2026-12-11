@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Play, Volume2, VolumeX } from 'lucide-react';
 import { GAME_ASSETS } from '../utils/visualAssets';
 import { soundEngine } from '../utils/sound';
+import { KINGDOM_DISCIPLINES, type DisciplineId } from '../kingdom/kingdomCore';
 
 interface SplashScreenProps {
-  onEnter: () => void;
+  onEnter: (discipline: DisciplineId) => void;
   muted: boolean;
   onToggleMute: () => void;
 }
@@ -73,13 +74,13 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
     };
   }, [assetUrls]);
 
-  const handleEnter = () => {
+  const handleEnter = (discipline: DisciplineId) => {
     if (!assetsReady || exiting) return;
     soundEngine.playBingo();
     soundEngine.startAmbientMusic();
     setExiting(true);
     setTimeout(() => {
-      onEnter();
+      onEnter(discipline);
     }, 260);
   };
 
@@ -88,7 +89,7 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        handleEnter();
+        handleEnter('bingo');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -162,22 +163,20 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
           <div className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-400/70 to-amber-300" />
         </div>
 
-        <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-black tracking-[0.06em] text-[#FAF3E0] [text-wrap:balance] drop-shadow-[0_6px_26px_rgba(0,0,0,0.98)]">
-          BINGO <span className="text-amber-300">KINGS</span>
+        <h1 className="font-display text-3xl sm:text-5xl md:text-7xl font-black tracking-[0.04em] text-[#FAF3E0] [text-wrap:balance] drop-shadow-[0_6px_26px_rgba(0,0,0,0.98)]">
+          <span className="block sm:inline">ROYAL</span>{' '}<span className="text-amber-300">KINGDOMS</span>
         </h1>
 
         <p className="mt-2.5 text-base sm:text-xl font-display font-bold text-amber-100/95 max-w-xl [text-wrap:balance] drop-shadow-[0_3px_12px_rgba(0,0,0,0.95)]">
-          Duelos de Acero, Hechizos y Pergaminos Rúnicos
+          Una corona. Tres maneras de conquistar el Reino.
         </p>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-stone-300 font-medium drop-shadow">
-          <span>75 Orbes Rúnicos</span>
+          <span>Progreso compartido</span>
           <span aria-hidden="true" className="text-amber-400">·</span>
-          <span>Justas PvP y Duelos IA</span>
+          <span>Disciplinas de mesa</span>
           <span aria-hidden="true" className="text-amber-400">·</span>
-          <span>Reliquias Míticas</span>
-          <span aria-hidden="true" className="text-amber-400">·</span>
-          <span>Guerra de Clanes</span>
+          <span>Conquista el Reino</span>
         </div>
       </div>
 
@@ -201,20 +200,33 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2.5 animate-pop-in">
-            <button
-              type="button"
-              onClick={handleEnter}
-              data-royal-enter
-              className="w-full sm:w-auto min-w-[260px] py-4 px-8 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 hover:from-amber-100 hover:to-orange-600 border border-amber-200/70 border-b-[5px] border-b-amber-950 text-stone-950 font-display font-black text-base sm:text-lg shadow-[inset_0_2px_2px_rgba(255,255,255,0.75),0_14px_34px_rgba(217,119,6,0.45)] flex items-center justify-center gap-2.5 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Play className="w-5 h-5 fill-stone-950" />
-              <span>Entrar a la Arena</span>
-            </button>
-            <span className="text-xs text-stone-300/85">
-              Pulsa Enter o haz clic para comenzar
-            </span>
+          <>
+          <div className="grid grid-cols-1 gap-2.5 animate-pop-in sm:grid-cols-3">
+            {KINGDOM_DISCIPLINES.map((discipline) => {
+              const available = discipline.availability === 'available';
+              const card = <>
+                <div className="flex items-center justify-between gap-2">
+                  <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200/45 bg-black/30 font-serif text-2xl text-amber-100">
+                    {discipline.id === 'bingo' ? '▦' : discipline.id === 'blackjack' ? '♣' : '♠'}
+                  </span>
+                  <span className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wider ${available ? 'border-emerald-300/35 bg-emerald-950/60 text-emerald-200' : 'border-stone-400/20 bg-black/30 text-stone-400'}`}>
+                    {available ? 'Disponible' : `Próximamente · V${discipline.plannedVersion}`}
+                  </span>
+                </div>
+                <span className="mt-3 block text-left font-display text-sm font-black tracking-wide text-amber-100">{discipline.title}</span>
+                <span className="mt-1 block min-h-8 text-left text-[11px] leading-relaxed text-stone-300">{discipline.subtitle}</span>
+                <span className={`mt-3 flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-xs font-display font-black ${available ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 text-stone-950' : 'border border-white/10 bg-black/25 text-stone-500'}`}>
+                  {available ? <><Play className="h-3.5 w-3.5 fill-current" /> Jugar</> : 'Disciplina sellada'}
+                </span>
+              </>;
+              const frame = `w-full rounded-2xl border p-3 text-left backdrop-blur-md transition-all ${available ? 'border-amber-300/55 bg-[#17111c]/90 shadow-[0_12px_30px_rgba(0,0,0,0.55)] hover:-translate-y-0.5 hover:border-amber-200' : 'border-amber-100/15 bg-[#100d13]/80 opacity-80'}`;
+              return available
+                ? <button key={discipline.id} type="button" data-discipline={discipline.id} onClick={() => handleEnter(discipline.id)} className={`${frame} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200`}>{card}</button>
+                : <div key={discipline.id} data-discipline={discipline.id} aria-disabled="true" className={frame}>{card}</div>;
+            })}
           </div>
+          <span className="text-center text-[10px] text-stone-300/85 sm:text-xs">El bingo conserva tu progreso. Blackjack ya se puede jugar con fichas de práctica.</span>
+          </>
         )}
       </div>
     </div>

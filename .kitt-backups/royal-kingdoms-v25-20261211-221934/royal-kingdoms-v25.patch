@@ -1,0 +1,1050 @@
+diff --git a/index.html b/index.html
+index c39858e..f588992 100644
+--- a/index.html
++++ b/index.html
+@@ -3,10 +3,10 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+-    <title>BINGO KINGS — Batalla de Bingo 75</title>
+-    <meta name="description" content="Juego de Bingo 75 estilo batalla en tiempo real con potenciadores tácticos, mecánicas de habilidad, ranking global y recompensas diarias." />
+-    <meta property="og:title" content="BINGO KINGS — Batalla de Bingo 75" />
+-    <meta property="og:description" content="Juego de Bingo 75 estilo batalla en tiempo real con potenciadores tácticos, mecánicas de habilidad, ranking global y recompensas diarias." />
++    <title>ROYAL KINGDOMS — Bingo y Blackjack</title>
++    <meta name="description" content="Un reino medieval de juegos de mesa: duelos de Bingo 75 y Blackjack clásico contra guardianes." />
++    <meta property="og:title" content="ROYAL KINGDOMS — Bingo y Blackjack" />
++    <meta property="og:description" content="Un reino medieval de juegos de mesa: duelos de Bingo 75 y Blackjack clásico contra guardianes." />
+     <meta property="og:type" content="website" />
+     <meta name="twitter:card" content="summary_large_image" />
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+diff --git a/metadata.json b/metadata.json
+index 2d7b4bf..0d62395 100644
+--- a/metadata.json
++++ b/metadata.json
+@@ -1,6 +1,6 @@
+ {
+-  "name": "Bingo Blitz 75",
+-  "description": "Juego de Bingo 75 estilo batalla en tiempo real con potenciadores tácticos, mecánicas de habilidad, ranking global y recompensas diarias.",
++  "name": "Royal Kingdoms",
++  "description": "Un reino medieval de juegos de mesa con Bingo 75 y Blackjack contra guardianes.",
+   "requestFramePermissions": [],
+   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+ }
+diff --git a/package.json b/package.json
+index 868816e..cdb1a0f 100644
+--- a/package.json
++++ b/package.json
+@@ -7,6 +7,7 @@
+     "dev": "tsx server.ts",
+     "start": "tsx server.ts",
+     "build": "vite build",
++    "test": "node --import tsx --test src/blackjack/*.test.ts src/kingdom/*.test.ts",
+     "preview": "vite preview",
+     "clean": "rm -rf dist server.js",
+     "lint": "tsc --noEmit"
+diff --git a/src/App.tsx b/src/App.tsx
+index 727925b..1841652 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -138,6 +138,8 @@ import { equipCosmetic } from './utils/cosmeticsModel';
+ import { SplashScreen } from './components/SplashScreen';
+ import { TutorialModal } from './components/TutorialModal';
+ import { CalledBallsBoardModal } from './components/CalledBallsBoardModal';
++import { BlackjackScreen } from './components/BlackjackScreen';
++import type { DisciplineId } from './kingdom/kingdomCore';
+ 
+ const TUTORIAL_DONE_KEY = 'bingo_kings_tutorial_done';
+ 
+@@ -188,6 +190,7 @@ export default function App() {
+   );
+   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
+   const [showSplash, setShowSplash] = useState<boolean>(true);
++  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack'>('bingo');
+ 
+   // Modals
+   const [showLeaderboard, setShowLeaderboard] = useState(false);
+@@ -200,8 +203,11 @@ export default function App() {
+   const [showCalledBoardModal, setShowCalledBoardModal] = useState(false);
+   const [showClansModal, setShowClansModal] = useState(false);
+ 
+-  const handleEnterFromSplash = useCallback(() => {
++  const handleEnterFromSplash = useCallback((discipline: DisciplineId) => {
+     setShowSplash(false);
++    if (discipline === 'poker') return;
++    setGameMode(discipline);
++    if (discipline === 'blackjack') return;
+     try {
+       if (localStorage.getItem(TUTORIAL_DONE_KEY) !== '1') {
+         setShowTutorialModal(true);
+@@ -2599,6 +2605,10 @@ export default function App() {
+   const kingdomProgress = adventureSummary(profile);
+   const nextCampaignBoss = nextAdventureNode(profile);
+ 
++  if (gameMode === 'blackjack') {
++    return <BlackjackScreen onExit={() => setGameMode('bingo')} />;
++  }
++
+   return (
+     <div onErrorCapture={(event) => { const target = event.target; if (target instanceof HTMLImageElement && (target.alt === '' || target.getAttribute('aria-hidden') === 'true' || target.closest('[aria-hidden="true"]'))) target.dataset.royalImageFailed = 'true'; }} onLoadCapture={(event) => { if (event.target instanceof HTMLImageElement) delete event.target.dataset.royalImageFailed; }} data-royal-stage={phase} data-royal-lobby-active={phase === 'LOBBY' ? 'true' : undefined} className="min-h-screen flex flex-col bg-[#0C0A0F] text-[#FAF5E8] relative overflow-x-hidden">
+       {showSplash && (
+diff --git a/src/blackjack/blackjackEngine.test.ts b/src/blackjack/blackjackEngine.test.ts
+new file mode 100644
+index 0000000..dba47aa
+--- /dev/null
++++ b/src/blackjack/blackjackEngine.test.ts
+@@ -0,0 +1,131 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import {
++  canDouble,
++  canHit,
++  canSplit,
++  createShoe,
++  doubleDown,
++  handValue,
++  hit,
++  isNaturalBlackjack,
++  playDealer,
++  settleRound,
++  splitPair,
++  stand,
++  startRound,
++  type Card,
++} from './blackjackEngine';
++
++const c = (rank: Card['rank'], suit: Card['suit'] = 'spades', id = `${rank}-${suit}`): Card => ({ rank, suit, id });
++const orderedShoe = (...cards: Card[]) => cards;
++
++test('a shoe contains six complete decks with unique card ids', () => {
++  const shoe = createShoe(() => 0.42);
++  assert.equal(shoe.length, 312);
++  assert.equal(new Set(shoe.map(({ id }) => id)).size, 312);
++});
++
++test('aces are flexible and a natural is distinct from a split 21', () => {
++  assert.deepEqual(handValue([c('A'), c('6', 'hearts')]), { total: 17, soft: true });
++  assert.deepEqual(handValue([c('A'), c('6'), c('9')]), { total: 16, soft: false });
++  assert.deepEqual(handValue([c('A'), c('A', 'hearts'), c('9', 'clubs')]), { total: 21, soft: true });
++  assert.equal(isNaturalBlackjack({ cards: [c('A'), c('K')], fromSplit: false }), true);
++  assert.equal(isNaturalBlackjack({ cards: [c('A'), c('K')], fromSplit: true }), false);
++});
++
++test('a natural pays 3:2 and returns the initial stake exactly once', () => {
++  let round = startRound(orderedShoe(c('A'), c('9', 'clubs'), c('K', 'hearts'), c('7', 'diamonds'), c('2', 'clubs')), 1000, 50, 'natural');
++  assert.equal(round.stage, 'dealer');
++  round = playDealer(round);
++  round = settleRound(round);
++  assert.equal(round.hands[0].outcome, 'blackjack');
++  assert.equal(round.bankroll, 1075);
++  assert.equal(settleRound(round), round);
++});
++
++test('a dealer natural pushes a player natural and beats a regular hand', () => {
++  let natural = startRound(orderedShoe(c('A'), c('A', 'clubs'), c('K', 'hearts'), c('Q', 'diamonds')), 500, 20, 'push-natural');
++  natural = settleRound(playDealer(natural));
++  assert.equal(natural.hands[0].outcome, 'push');
++  assert.equal(natural.bankroll, 500);
++
++  let regular = startRound(orderedShoe(c('10'), c('A', 'clubs'), c('9', 'hearts'), c('K', 'diamonds')), 500, 20, 'dealer-natural');
++  regular = settleRound(playDealer(regular));
++  assert.equal(regular.hands[0].outcome, 'loss');
++  assert.equal(regular.bankroll, 480);
++});
++
++test('dealer stands on soft 17', () => {
++  let round = startRound(orderedShoe(c('10'), c('A', 'clubs'), c('8', 'hearts'), c('6', 'diamonds'), c('5', 'clubs')), 500, 20, 'soft-17');
++  round = stand(round);
++  round = playDealer(round);
++  assert.equal(round.dealerCards.length, 2);
++  assert.deepEqual(handValue(round.dealerCards), { total: 17, soft: true });
++});
++
++test('hit, double and split enforce turn rules, available chips and one-card double', () => {
++  const hitRound = startRound(orderedShoe(c('10'), c('5', 'clubs'), c('8', 'hearts'), c('9', 'diamonds'), c('6', 'clubs')), 100, 20, 'hit');
++  assert.equal(canHit(hitRound), true);
++  assert.equal(canDouble(hitRound), true);
++  assert.equal(handValue(hit(hitRound).hands[0].cards).total, 24);
++
++  const twentyOne = startRound(orderedShoe(c('10'), c('5', 'clubs'), c('6', 'hearts'), c('9', 'diamonds'), c('5', 'clubs')), 100, 20, 'twenty-one');
++  const autoStand = hit(twentyOne);
++  assert.equal(autoStand.hands[0].status, 'stood');
++  assert.equal(autoStand.stage, 'dealer');
++
++  const doubleRound = startRound(orderedShoe(c('5'), c('6', 'clubs'), c('6', 'hearts'), c('10', 'diamonds'), c('10', 'clubs')), 100, 20, 'double');
++  const doubled = doubleDown(doubleRound);
++  assert.equal(doubled.hands[0].bet, 40);
++  assert.equal(doubled.hands[0].cards.length, 3);
++  assert.equal(doubled.bankroll, 60);
++  assert.equal(doubled.stage, 'dealer');
++
++  const pairRound = startRound(orderedShoe(c('8'), c('6', 'clubs'), c('8', 'hearts'), c('10', 'diamonds'), c('2', 'clubs'), c('3', 'clubs')), 100, 20, 'split');
++  assert.equal(canSplit(pairRound), true);
++  const split = splitPair(pairRound);
++  assert.equal(split.hands.length, 2);
++  assert.equal(split.bankroll, 60);
++  assert.equal(split.hands[0].cards.length, 2);
++  assert.equal(split.hands[1].cards.length, 2);
++});
++
++test('split aces receive one card and cannot be hit or split again', () => {
++  const round = startRound(orderedShoe(c('A'), c('6', 'clubs'), c('A', 'hearts'), c('10', 'diamonds'), c('K', 'clubs'), c('Q', 'clubs')), 100, 20, 'split-aces');
++  const split = splitPair(round);
++  assert.equal(split.stage, 'dealer');
++  assert.equal(split.hands[0].splitAces, true);
++  assert.equal(canHit(split), false);
++  assert.equal(canSplit(split), false);
++});
++
++test('resplits stop at four hands and split 21 is not a natural payout', () => {
++  const shoe = orderedShoe(
++    c('8'), c('6', 'clubs'), c('8', 'hearts'), c('10', 'diamonds'),
++    c('8', 'clubs'), c('Q', 'clubs'), c('8', 'diamonds'), c('9', 'diamonds'),
++    c('10', 'hearts'), c('2', 'hearts'), c('3', 'hearts'), c('4', 'hearts'),
++  );
++  let round = splitPair(startRound(shoe, 500, 20, 'resplit'));
++  assert.equal(canSplit(round), true);
++  round = splitPair(round);
++  assert.equal(round.hands.length, 3);
++  assert.equal(canSplit(round), true);
++  round = splitPair(round);
++  assert.equal(round.hands.length, 4);
++  assert.equal(canSplit(round), false);
++
++  const splitTwentyOne = startRound(orderedShoe(c('A'), c('6', 'clubs'), c('A', 'hearts'), c('10', 'diamonds'), c('K', 'clubs'), c('Q', 'clubs'), c('A', 'clubs')), 100, 20, 'split-21');
++  let aces = splitPair(splitTwentyOne);
++  assert.equal(aces.hands[0].status, 'stood');
++  assert.equal(aces.hands[0].fromSplit, true);
++  assert.equal(aces.hands[0].cards.length, 2);
++  aces = settleRound(playDealer(aces));
++  assert.deepEqual(aces.hands.map(({ outcome }) => outcome), ['win', 'win']);
++  assert.equal(aces.bankroll, 140);
++});
++
++test('even wagers are required for exact integer 3:2 payouts and negative balances are impossible', () => {
++  assert.throws(() => startRound(orderedShoe(c('2'), c('3'), c('4'), c('5')), 100, 25, 'odd-bet'));
++  assert.throws(() => startRound(orderedShoe(c('2'), c('3'), c('4'), c('5')), 10, 20, 'too-rich'));
++});
+diff --git a/src/blackjack/blackjackEngine.ts b/src/blackjack/blackjackEngine.ts
+new file mode 100644
+index 0000000..1e27e5c
+--- /dev/null
++++ b/src/blackjack/blackjackEngine.ts
+@@ -0,0 +1,280 @@
++export const DECK_COUNT = 6;
++export const MAX_SPLIT_HANDS = 4;
++export const BLACKJACK_PAYOUT_NUMERATOR = 5;
++export const BLACKJACK_PAYOUT_DENOMINATOR = 2;
++
++export type Suit = 'clubs' | 'diamonds' | 'hearts' | 'spades';
++export type Rank = 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K';
++export type HandStatus = 'playing' | 'stood' | 'busted' | 'blackjack';
++export type HandOutcome = 'win' | 'loss' | 'push' | 'blackjack';
++export type RoundStage = 'player' | 'dealer' | 'paid';
++
++export interface Card {
++  id: string;
++  rank: Rank;
++  suit: Suit;
++}
++
++export interface Hand {
++  id: string;
++  cards: Card[];
++  bet: number;
++  status: HandStatus;
++  fromSplit: boolean;
++  splitAces: boolean;
++  firstAction: boolean;
++  outcome?: HandOutcome;
++}
++
++export interface BlackjackRound {
++  id: string;
++  shoe: Card[];
++  dealerCards: Card[];
++  hands: Hand[];
++  activeHandIndex: number;
++  stage: RoundStage;
++  bankroll: number;
++  initialBet: number;
++}
++
++export interface HandValue {
++  total: number;
++  soft: boolean;
++}
++
++const SUITS: Suit[] = ['clubs', 'diamonds', 'hearts', 'spades'];
++const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
++
++export function createShoe(random: () => number = Math.random, deckCount = DECK_COUNT): Card[] {
++  if (!Number.isInteger(deckCount) || deckCount < 1 || deckCount > 8) throw new RangeError('Deck count must be between 1 and 8.');
++  const cards: Card[] = [];
++  for (let deck = 0; deck < deckCount; deck += 1) {
++    for (const suit of SUITS) {
++      for (const rank of RANKS) cards.push({ id: `${deck}-${suit}-${rank}`, rank, suit });
++    }
++  }
++  for (let i = cards.length - 1; i > 0; i -= 1) {
++    const j = Math.floor(random() * (i + 1));
++    [cards[i], cards[j]] = [cards[j], cards[i]];
++  }
++  return cards;
++}
++
++export function cardPoints(rank: Rank): number {
++  if (rank === 'A') return 11;
++  if (rank === 'K' || rank === 'Q' || rank === 'J') return 10;
++  return Number(rank);
++}
++
++export function handValue(cards: readonly Card[]): HandValue {
++  let total = 0;
++  let aces = 0;
++  for (const card of cards) {
++    total += cardPoints(card.rank);
++    if (card.rank === 'A') aces += 1;
++  }
++  while (total > 21 && aces > 0) {
++    total -= 10;
++    aces -= 1;
++  }
++  return { total, soft: aces > 0 };
++}
++
++export function isNaturalBlackjack(hand: Pick<Hand, 'cards' | 'fromSplit'>): boolean {
++  return !hand.fromSplit && hand.cards.length === 2 && handValue(hand.cards).total === 21;
++}
++
++export function isDealerBlackjack(cards: readonly Card[]): boolean {
++  return cards.length === 2 && handValue(cards).total === 21;
++}
++
++function draw(shoe: readonly Card[]): [Card, Card[]] {
++  const card = shoe[0];
++  if (!card) throw new Error('The shoe is empty. Shuffle before starting the next round.');
++  return [card, shoe.slice(1)];
++}
++
++function isPair(cards: readonly Card[]): boolean {
++  return cards.length === 2 && cardPoints(cards[0].rank) === cardPoints(cards[1].rank);
++}
++
++function advance(round: BlackjackRound, index: number, hands = round.hands): BlackjackRound {
++  const next = hands.findIndex((hand, i) => i > index && hand.status === 'playing');
++  if (next >= 0) return { ...round, hands, activeHandIndex: next };
++  return { ...round, hands, activeHandIndex: -1, stage: 'dealer' };
++}
++
++export function canHit(round: BlackjackRound): boolean {
++  const hand = round.hands[round.activeHandIndex];
++  return round.stage === 'player' && Boolean(hand && hand.status === 'playing' && !hand.splitAces);
++}
++
++export function canStand(round: BlackjackRound): boolean {
++  return canHit(round);
++}
++
++export function canDouble(round: BlackjackRound): boolean {
++  const hand = round.hands[round.activeHandIndex];
++  return canHit(round) && Boolean(hand && hand.firstAction && hand.cards.length === 2 && round.bankroll >= hand.bet);
++}
++
++export function canSplit(round: BlackjackRound): boolean {
++  const hand = round.hands[round.activeHandIndex];
++  return canHit(round)
++    && Boolean(hand && hand.firstAction && isPair(hand.cards))
++    && round.hands.length < MAX_SPLIT_HANDS
++    && round.bankroll >= (hand?.bet ?? Number.MAX_SAFE_INTEGER)
++    && !hand?.splitAces;
++}
++
++export function startRound(shoe: readonly Card[], bankroll: number, bet: number, roundId: string): BlackjackRound {
++  if (!Number.isInteger(bankroll) || bankroll < 0) throw new RangeError('Bankroll must be a non-negative integer.');
++  if (!Number.isInteger(bet) || bet < 2 || bet % 2 !== 0) throw new RangeError('Bet must be a positive even number of practice chips.');
++  if (bankroll < bet) throw new RangeError('Not enough practice chips for this bet.');
++  if (shoe.length < 4) throw new RangeError('The shoe needs at least four cards to deal a round.');
++
++  let cardsLeft = [...shoe];
++  let playerCard1: Card, dealerCard1: Card, playerCard2: Card, dealerCard2: Card;
++  [playerCard1, cardsLeft] = draw(cardsLeft);
++  [dealerCard1, cardsLeft] = draw(cardsLeft);
++  [playerCard2, cardsLeft] = draw(cardsLeft);
++  [dealerCard2, cardsLeft] = draw(cardsLeft);
++
++  const playerHand: Hand = {
++    id: `${roundId}-hand-1`,
++    cards: [playerCard1, playerCard2],
++    bet,
++    status: 'playing',
++    fromSplit: false,
++    splitAces: false,
++    firstAction: true,
++  };
++  if (isNaturalBlackjack(playerHand)) playerHand.status = 'blackjack';
++  const dealerCards = [dealerCard1, dealerCard2];
++  const dealerNatural = isDealerBlackjack(dealerCards);
++  const playerNatural = playerHand.status === 'blackjack';
++
++  return {
++    id: roundId,
++    shoe: cardsLeft,
++    dealerCards,
++    hands: [playerHand],
++    activeHandIndex: playerNatural || dealerNatural ? -1 : 0,
++    stage: playerNatural || dealerNatural ? 'dealer' : 'player',
++    bankroll: bankroll - bet,
++    initialBet: bet,
++  };
++}
++
++export function hit(round: BlackjackRound): BlackjackRound {
++  if (!canHit(round)) return round;
++  const hand = round.hands[round.activeHandIndex];
++  const [card, shoe] = draw(round.shoe);
++  const hands = round.hands.map((item, index) => index === round.activeHandIndex
++    ? {
++      ...item,
++      cards: [...item.cards, card],
++      firstAction: false,
++      status: handValue([...item.cards, card]).total > 21 ? 'busted' as const
++        : handValue([...item.cards, card]).total === 21 ? 'stood' as const : 'playing' as const,
++    }
++    : item);
++  const updated = { ...round, shoe };
++  return hands[round.activeHandIndex].status !== 'playing' ? advance(updated, round.activeHandIndex, hands) : { ...updated, hands };
++}
++
++export function stand(round: BlackjackRound): BlackjackRound {
++  if (!canStand(round)) return round;
++  const hands = round.hands.map((item, index) => index === round.activeHandIndex
++    ? { ...item, status: 'stood' as const, firstAction: false }
++    : item);
++  return advance(round, round.activeHandIndex, hands);
++}
++
++export function doubleDown(round: BlackjackRound): BlackjackRound {
++  if (!canDouble(round)) return round;
++  const hand = round.hands[round.activeHandIndex];
++  const [card, shoe] = draw(round.shoe);
++  const cards = [...hand.cards, card];
++  const busted = handValue(cards).total > 21;
++  const hands = round.hands.map((item, index) => index === round.activeHandIndex
++    ? { ...item, cards, bet: item.bet * 2, status: busted ? 'busted' as const : 'stood' as const, firstAction: false }
++    : item);
++  return advance({ ...round, shoe, bankroll: round.bankroll - hand.bet }, round.activeHandIndex, hands);
++}
++
++export function splitPair(round: BlackjackRound): BlackjackRound {
++  if (!canSplit(round)) return round;
++  const index = round.activeHandIndex;
++  const original = round.hands[index];
++  const isAces = original.cards[0].rank === 'A' && original.cards[1].rank === 'A';
++  let shoe = round.shoe;
++  let firstExtra: Card, secondExtra: Card;
++  [firstExtra, shoe] = draw(shoe);
++  [secondExtra, shoe] = draw(shoe);
++  const first: Hand = {
++    ...original,
++    id: `${original.id}-a`,
++    cards: [original.cards[0], firstExtra],
++    fromSplit: true,
++    splitAces: isAces,
++    firstAction: true,
++    status: isAces ? 'stood' : 'playing',
++  };
++  const second: Hand = {
++    ...original,
++    id: `${original.id}-b`,
++    cards: [original.cards[1], secondExtra],
++    fromSplit: true,
++    splitAces: isAces,
++    firstAction: true,
++    status: isAces ? 'stood' : 'playing',
++  };
++  const hands = [...round.hands.slice(0, index), first, second, ...round.hands.slice(index + 1)];
++  const updated = { ...round, shoe, bankroll: round.bankroll - original.bet, hands, activeHandIndex: index };
++  return isAces ? advance(updated, index, hands) : updated;
++}
++
++export function playDealer(round: BlackjackRound): BlackjackRound {
++  if (round.stage !== 'dealer') return round;
++  let dealerCards = [...round.dealerCards];
++  let shoe = [...round.shoe];
++  if (!isDealerBlackjack(dealerCards)) {
++    while (true) {
++      const { total } = handValue(dealerCards);
++      if (total >= 17) break;
++      const [card, rest] = draw(shoe);
++      dealerCards.push(card);
++      shoe = rest;
++    }
++  }
++  return { ...round, dealerCards, shoe, stage: 'paid' };
++}
++
++export function settleRound(round: BlackjackRound): BlackjackRound {
++  if (round.stage !== 'paid' || round.hands.some((hand) => hand.outcome !== undefined)) return round;
++  const dealerValue = handValue(round.dealerCards).total;
++  const dealerNatural = isDealerBlackjack(round.dealerCards);
++  let bankroll = round.bankroll;
++  const hands = round.hands.map((hand) => {
++    const playerValue = handValue(hand.cards).total;
++    let outcome: HandOutcome;
++    let payout = 0;
++    if (isNaturalBlackjack(hand)) {
++      if (dealerNatural) { outcome = 'push'; payout = hand.bet; }
++      else { outcome = 'blackjack'; payout = hand.bet * BLACKJACK_PAYOUT_NUMERATOR / BLACKJACK_PAYOUT_DENOMINATOR; }
++    } else if (hand.status === 'busted' || dealerNatural) {
++      outcome = 'loss';
++    } else if (dealerValue > 21 || playerValue > dealerValue) {
++      outcome = 'win'; payout = hand.bet * 2;
++    } else if (playerValue === dealerValue) {
++      outcome = 'push'; payout = hand.bet;
++    } else {
++      outcome = 'loss';
++    }
++    bankroll += payout;
++    return { ...hand, outcome };
++  });
++  return { ...round, hands, bankroll, stage: 'paid' };
++}
++
+diff --git a/src/components/BlackjackScreen.tsx b/src/components/BlackjackScreen.tsx
+new file mode 100644
+index 0000000..ea9700f
+--- /dev/null
++++ b/src/components/BlackjackScreen.tsx
+@@ -0,0 +1,329 @@
++import { useEffect, useRef, useState } from 'react';
++import { ArrowLeft, BookOpen, Crown, RotateCcw, Shield, Sparkles } from 'lucide-react';
++import morgathArt from '../assets/royal-champions/morgath.webp';
++import {
++  canDouble,
++  canHit,
++  canSplit,
++  createShoe,
++  doubleDown,
++  handValue,
++  hit,
++  playDealer,
++  settleRound,
++  splitPair,
++  stand,
++  startRound,
++  type BlackjackRound,
++  type Card,
++  type Hand,
++  type HandOutcome,
++} from '../blackjack/blackjackEngine';
++
++const STATS_KEY = 'royal_kingdoms_blackjack_stats_v1';
++const STARTING_CHIPS = 500;
++const TARGET_WINS = 2;
++
++interface BlackjackStats {
++  schemaVersion: 1;
++  handsPlayed: number;
++  handsWon: number;
++  handsLost: number;
++  handsPushed: number;
++  blackjacks: number;
++  duelsWon: number;
++  duelsPlayed: number;
++}
++
++interface DuelScore {
++  player: number;
++  guardian: number;
++  rounds: number;
++}
++
++const EMPTY_STATS: BlackjackStats = {
++  schemaVersion: 1, handsPlayed: 0, handsWon: 0, handsLost: 0,
++  handsPushed: 0, blackjacks: 0, duelsWon: 0, duelsPlayed: 0,
++};
++
++function safeCount(value: unknown): number {
++  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
++}
++
++function loadStats(): BlackjackStats {
++  try {
++    const parsed: unknown = JSON.parse(window.localStorage.getItem(STATS_KEY) ?? 'null');
++    if (!parsed || typeof parsed !== 'object') return EMPTY_STATS;
++    const data = parsed as Partial<BlackjackStats>;
++    if (data.schemaVersion !== 1) return EMPTY_STATS;
++    return {
++      schemaVersion: 1,
++      handsPlayed: safeCount(data.handsPlayed), handsWon: safeCount(data.handsWon),
++      handsLost: safeCount(data.handsLost), handsPushed: safeCount(data.handsPushed),
++      blackjacks: safeCount(data.blackjacks), duelsWon: safeCount(data.duelsWon),
++      duelsPlayed: safeCount(data.duelsPlayed),
++    };
++  } catch { return EMPTY_STATS; }
++}
++
++function saveStats(stats: BlackjackStats) {
++  try { window.localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch { /* Local record is optional. */ }
++}
++
++function suitMark(suit: Card['suit']): string {
++  return ({ clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' })[suit];
++}
++
++function isRed(suit: Card['suit']): boolean {
++  return suit === 'hearts' || suit === 'diamonds';
++}
++
++function PlayingCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
++  if (hidden) return (
++    <div aria-label="Carta oculta" className="relative flex h-24 w-16 sm:h-28 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-indigo-950 via-[#20142d] to-rose-950 shadow-[0_8px_18px_rgba(0,0,0,0.5)]">
++      <div className="absolute inset-1 rounded-lg border border-amber-300/40" />
++      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/50 text-amber-200"><Crown className="h-6 w-6" /></div>
++    </div>
++  );
++  if (!card) return null;
++  const tone = isRed(card.suit) ? 'text-rose-700' : 'text-stone-900';
++  return (
++    <div aria-label={`${card.rank} ${card.suit}`} className={`relative flex h-24 w-16 sm:h-28 sm:w-20 shrink-0 flex-col justify-between rounded-xl border border-amber-900/20 bg-gradient-to-br from-[#fffdf5] to-[#e9dfc9] p-1.5 sm:p-2 shadow-[0_8px_18px_rgba(0,0,0,0.5)] ${tone}`}>
++      <span className="font-display text-sm sm:text-base font-black leading-none">{card.rank}<span className="ml-0.5 text-xs">{suitMark(card.suit)}</span></span>
++      <span aria-hidden="true" className="self-center font-serif text-3xl sm:text-4xl leading-none opacity-90">{suitMark(card.suit)}</span>
++      <span aria-hidden="true" className="self-end rotate-180 font-display text-sm sm:text-base font-black leading-none">{card.rank}<span className="ml-0.5 text-xs">{suitMark(card.suit)}</span></span>
++    </div>
++  );
++}
++
++function outcomeLabel(outcome?: HandOutcome): string {
++  if (outcome === 'blackjack') return '¡Blackjack! · paga 3:2';
++  if (outcome === 'win') return 'Mano ganada';
++  if (outcome === 'push') return 'Empate · apuesta devuelta';
++  if (outcome === 'loss') return 'Mano perdida';
++  return '';
++}
++
++function PlayerHand({ hand, index, active, dealer = false }: { hand: Hand; index: number; active?: boolean; dealer?: boolean }) {
++  const value = handValue(hand.cards);
++  return (
++    <div className={`min-w-0 rounded-2xl border p-3 sm:p-4 transition-colors ${active ? 'border-amber-300/80 bg-amber-300/10 shadow-[0_0_24px_rgba(245,158,11,0.12)]' : 'border-white/10 bg-black/10'}`}>
++      <div className="mb-2 flex min-h-5 items-center justify-between gap-2 text-xs text-stone-300">
++        <span className="font-display font-bold text-amber-100">{dealer ? 'Crupier' : `Tu mano ${index + 1}`}</span>
++        <span>{!dealer && `Apuesta ${hand.bet} fichas`}</span>
++      </div>
++      <div className="flex min-h-24 flex-wrap items-center justify-center gap-2 sm:min-h-28">
++        {hand.cards.map((card) => <PlayingCard key={card.id} card={card} />)}
++      </div>
++      <div className="mt-2 flex min-h-5 items-center justify-between text-xs">
++        <span className="font-mono-tabular font-bold text-stone-200">{value.total}{value.soft && value.total < 21 ? ' suave' : ''}</span>
++        <span className={hand.outcome === 'loss' || hand.status === 'busted' ? 'text-rose-300' : hand.outcome === 'win' || hand.outcome === 'blackjack' ? 'text-emerald-300' : 'text-amber-200'}>
++          {hand.outcome ? outcomeLabel(hand.outcome) : hand.status === 'busted' ? 'Pasado' : hand.status === 'blackjack' ? 'Blackjack natural' : active ? 'Tu turno' : hand.status === 'stood' ? 'Plantado' : ''}
++        </span>
++      </div>
++    </div>
++  );
++}
++
++export function BlackjackScreen({ onExit }: { onExit: () => void }) {
++  const [shoe, setShoe] = useState<Card[]>(() => createShoe());
++  const [chips, setChips] = useState(STARTING_CHIPS);
++  const [bet, setBet] = useState(50);
++  const [round, setRound] = useState<BlackjackRound | null>(null);
++  const [mode, setMode] = useState<'practice' | 'duel'>('practice');
++  const [duel, setDuel] = useState<DuelScore>({ player: 0, guardian: 0, rounds: 0 });
++  const [stats, setStats] = useState<BlackjackStats>(() => loadStats());
++  const [showRules, setShowRules] = useState(false);
++  const recordedRound = useRef<string | null>(null);
++  const recordedDuel = useRef(false);
++  const duelComplete = mode === 'duel' && (duel.player >= TARGET_WINS || duel.guardian >= TARGET_WINS || duel.rounds >= 3);
++  const currentBankroll = round?.bankroll ?? chips;
++
++  useEffect(() => {
++    if (!round || round.stage !== 'dealer') return;
++    setRound(playDealer(round));
++  }, [round]);
++
++  useEffect(() => {
++    if (!round || round.stage !== 'paid' || round.hands.every((hand) => hand.outcome)) return;
++    setRound(settleRound(round));
++  }, [round]);
++
++  useEffect(() => {
++    if (!round || round.stage !== 'paid' || !round.hands.every((hand) => hand.outcome) || recordedRound.current === round.id) return;
++    recordedRound.current = round.id;
++    setShoe(round.shoe);
++    const result = round.hands.reduce((acc, hand) => {
++      if (hand.outcome === 'win' || hand.outcome === 'blackjack') acc.wins += 1;
++      else if (hand.outcome === 'loss') acc.losses += 1;
++      else acc.pushes += 1;
++      if (hand.outcome === 'blackjack') acc.blackjacks += 1;
++      return acc;
++    }, { wins: 0, losses: 0, pushes: 0, blackjacks: 0 });
++    setChips(round.bankroll);
++    setStats((previous) => {
++      const next = {
++        ...previous,
++        handsPlayed: previous.handsPlayed + round.hands.length,
++        handsWon: previous.handsWon + result.wins,
++        handsLost: previous.handsLost + result.losses,
++        handsPushed: previous.handsPushed + result.pushes,
++        blackjacks: previous.blackjacks + result.blackjacks,
++      };
++      saveStats(next);
++      return next;
++    });
++    if (mode === 'duel') {
++      const playerWins = result.wins > result.losses;
++      const guardianWins = result.losses > result.wins;
++      setDuel((previous) => ({
++        player: previous.player + (playerWins ? 1 : 0),
++        guardian: previous.guardian + (guardianWins ? 1 : 0),
++        rounds: previous.rounds + 1,
++      }));
++    }
++  }, [round, mode]);
++
++  useEffect(() => {
++    if (!duelComplete || recordedDuel.current) return;
++    recordedDuel.current = true;
++    const playerWon = duel.player >= TARGET_WINS;
++    setStats((previous) => {
++      const next = { ...previous, duelsPlayed: previous.duelsPlayed + 1, duelsWon: previous.duelsWon + (playerWon ? 1 : 0) };
++      saveStats(next);
++      return next;
++    });
++  }, [duelComplete, duel.player]);
++
++  const start = () => {
++    if (round && !round.hands.every((hand) => hand.outcome)) return;
++    const nextShoe = shoe.length < 52 ? createShoe() : shoe;
++    try {
++      const next = startRound(nextShoe, currentBankroll, bet, `bj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
++      setShoe(next.shoe);
++      setRound(next);
++    } catch { /* The table displays the available chip balance and never alters kingdom gold. */ }
++  };
++
++  const perform = (action: (current: BlackjackRound) => BlackjackRound) => {
++    setRound((current) => current ? action(current) : current);
++  };
++
++  const newDuel = () => {
++    setMode('duel');
++    recordedDuel.current = false;
++    setDuel({ player: 0, guardian: 0, rounds: 0 });
++    setRound(null);
++    setBet(50);
++  };
++
++  const beginPractice = () => {
++    setMode('practice');
++    recordedDuel.current = false;
++    setDuel({ player: 0, guardian: 0, rounds: 0 });
++    setRound(null);
++  };
++
++  const currentHand = round?.hands[round.activeHandIndex];
++  const hiddenHoleCard = round?.stage === 'player';
++  const dealerHand: Hand | null = round ? {
++    id: `${round.id}-dealer`, cards: hiddenHoleCard ? round.dealerCards.slice(0, 1) : round.dealerCards,
++    bet: 0, status: 'stood', fromSplit: false, splitAces: false, firstAction: false,
++  } : null;
++  const message = round?.stage === 'player' ? 'Elige tu acción.'
++    : round?.stage === 'dealer' ? 'El crupier revela su mano…'
++    : round?.stage === 'paid' ? 'Reparto liquidado.'
++    : 'Elige tu apuesta y reparte.';
++
++  return (
++    <main className="fixed inset-0 z-[60] overflow-y-auto bg-[#09080b] text-[#FAF5E8]">
++      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_25%,rgba(128,75,31,0.22),transparent_58%),linear-gradient(180deg,#100d12,#08070a)]" />
++      <div className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col px-3 pb-5 sm:px-6 sm:pb-8">
++        <header className="flex items-center justify-between gap-2 border-b border-amber-200/20 py-3 sm:py-4">
++          <button type="button" onClick={onExit} className="flex min-h-10 items-center gap-2 rounded-xl border border-amber-200/20 bg-black/25 px-3 text-xs sm:text-sm text-stone-200 hover:text-amber-100" aria-label="Volver al bingo">
++            <ArrowLeft className="h-4 w-4" /><span className="hidden xs:inline">Volver al Reino</span><span className="xs:hidden">Salir</span>
++          </button>
++          <div className="text-center">
++            <div className="font-display text-[10px] sm:text-xs font-bold tracking-[0.22em] text-amber-300/80">ROYAL KINGDOMS</div>
++            <h1 className="font-display text-base sm:text-xl font-black tracking-wide">BLACKJACK <span className="text-amber-300">KINGS</span></h1>
++          </div>
++          <button type="button" onClick={() => setShowRules((value) => !value)} className="flex min-h-10 items-center gap-2 rounded-xl border border-amber-200/20 bg-black/25 px-3 text-xs sm:text-sm text-stone-200 hover:text-amber-100" aria-expanded={showRules}>
++            <BookOpen className="h-4 w-4" /><span className="hidden sm:inline">Reglas</span>
++          </button>
++        </header>
++
++        <section className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/15 bg-[#151118]/85 px-3 py-2.5 sm:my-4 sm:px-5">
++          <div className="flex items-center gap-2">
++            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-200/40 bg-amber-300/10 text-amber-200"><Sparkles className="h-4 w-4" /></span>
++            <div><div className="text-[10px] uppercase tracking-[0.12em] text-stone-400">Fichas de práctica</div><div className="font-mono-tabular text-lg font-black text-amber-100">{currentBankroll.toLocaleString('es-ES')}</div></div>
++          </div>
++          <div className="flex items-center gap-2 text-[10px] sm:text-xs text-stone-400"><Shield className="h-4 w-4 text-emerald-300" /><span>No son oro y no se convierten en moneda.</span></div>
++          <div className="hidden sm:block text-right text-[10px] text-stone-500">Récord local · {stats.handsWon} ganadas / {stats.handsPlayed} manos</div>
++        </section>
++
++        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-center">
++          <button type="button" onClick={beginPractice} disabled={Boolean(round && !round.hands.every((hand) => hand.outcome))} aria-pressed={mode === 'practice'} className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${mode === 'practice' ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-400'} disabled:opacity-40`}>Práctica</button>
++          <button type="button" onClick={newDuel} disabled={Boolean(round && !round.hands.every((hand) => hand.outcome))} aria-pressed={mode === 'duel'} className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${mode === 'duel' ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-400'} disabled:opacity-40`}>Duelo · primero en ganar 2</button>
++        </div>
++
++        {showRules && <aside className="my-3 rounded-2xl border border-amber-200/25 bg-[#17131a]/95 p-4 text-xs leading-relaxed text-stone-300 sm:text-sm">
++          <h2 className="mb-2 font-display font-bold text-amber-100">Reglas de esta mesa</h2>
++          <p>Zapato de 6 barajas. El crupier se planta en todo 17, incluido 17 suave. Blackjack natural paga 3:2; empate devuelve la apuesta. Puedes pedir, plantarte, doblar en tus dos primeras cartas y dividir parejas hasta cuatro manos. Se permite doblar después de dividir; los ases divididos reciben una carta y se plantan. Un 21 tras dividir no cuenta como blackjack natural. Sin seguro ni rendición.</p>
++        </aside>}
++
++        <section className="relative my-3 flex-1 overflow-hidden rounded-[2rem] border border-amber-200/25 bg-[radial-gradient(ellipse_at_center,#1b563d_0%,#12402f_52%,#0a241b_100%)] p-3 shadow-[inset_0_0_70px_rgba(0,0,0,0.42),0_18px_45px_rgba(0,0,0,0.4)] sm:my-4 sm:rounded-[3rem] sm:p-6">
++          <div aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[1.5rem] border border-amber-200/15 sm:inset-5 sm:rounded-[2.4rem]" />
++          <div className="relative mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
++            <div className="flex min-h-32 items-center gap-3 rounded-2xl border border-white/10 bg-black/10 p-2.5 sm:min-h-40 sm:gap-5 sm:p-4">
++              <img src={morgathArt} alt="Morgath, guardián de la mesa" className="h-20 w-16 shrink-0 rounded-xl border border-amber-200/30 object-cover object-top sm:h-28 sm:w-24" />
++              <div className="min-w-0 flex-1">
++                <div className="mb-2 flex flex-wrap items-center gap-2"><span className="font-display text-sm font-bold text-amber-100 sm:text-lg">Morgath</span><span className="rounded-full border border-rose-200/20 bg-rose-950/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-rose-100/80">Guardián · crupier S17</span></div>
++                <div className="flex flex-wrap gap-2">{dealerHand?.cards.map((card) => <PlayingCard key={card.id} card={card} />)}{hiddenHoleCard && <PlayingCard hidden />}</div>
++                {dealerHand && !hiddenHoleCard && <div className="mt-1 text-[10px] text-stone-200">Total {handValue(round!.dealerCards).total}{handValue(round!.dealerCards).soft ? ' suave' : ''}</div>}
++              </div>
++              {mode === 'duel' && <div className="hidden min-w-20 text-center sm:block"><div className="font-display text-[10px] uppercase tracking-widest text-stone-300">Duelo</div><div className="font-mono-tabular text-2xl font-black text-amber-100">{duel.player} : {duel.guardian}</div></div>}
++            </div>
++
++            <div className="mx-auto flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-amber-100/65"><span className="h-px w-8 bg-amber-100/20" /> Mesa real · sin apuestas reales <span className="h-px w-8 bg-amber-100/20" /></div>
++
++            <div className="grid gap-2 sm:grid-cols-2">
++              {round?.hands.map((hand, index) => <PlayerHand key={hand.id} hand={hand} index={index} active={round.stage === 'player' && index === round.activeHandIndex} />)}
++              {!round && <div className="col-span-full flex min-h-36 flex-col items-center justify-center rounded-2xl border border-amber-100/10 bg-black/10 text-center">
++                <Crown className="mb-2 h-7 w-7 text-amber-200/80" /><p className="font-display text-sm font-bold text-amber-100">La mesa está lista</p><p className="mt-1 text-xs text-stone-300">Elige una apuesta y reparte para empezar.</p>
++              </div>}
++            </div>
++          </div>
++        </section>
++
++        <footer className="rounded-2xl border border-white/10 bg-[#151118]/90 p-3 sm:p-4">
++          <div className="flex min-h-5 items-center justify-between gap-2 text-xs text-stone-300"><span>{message}</span>{round && round.stage === 'player' && <span className="font-mono-tabular text-amber-200">Mano {round.activeHandIndex + 1} / {round.hands.length}</span>}</div>
++          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
++            {!round || round.hands.every((hand) => hand.outcome) ? (
++              <div className="flex flex-wrap items-center gap-2">
++                <span className="mr-1 text-xs text-stone-400">Apuesta</span>
++                {[20, 50, 100].map((amount) => <button key={amount} type="button" disabled={mode === 'duel'} onClick={() => setBet(amount)} aria-pressed={bet === amount} className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${bet === amount ? 'border-amber-300/60 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-black/20 text-stone-300'} disabled:opacity-70`}>{amount}</button>)}
++                <span className="text-[10px] text-stone-500">fichas</span>
++              </div>
++            ) : <div className="text-xs text-stone-400">Apuesta actual: <span className="font-mono-tabular font-bold text-amber-100">{currentHand?.bet ?? bet}</span> fichas</div>}
++            {round && round.hands.every((hand) => hand.outcome) && mode === 'duel' && <div className="text-xs font-bold text-amber-100">{duelComplete ? (duel.player >= TARGET_WINS ? '¡Has vencido a Morgath!' : 'Morgath conserva la mesa.') : `Duelo ${duel.player} : ${duel.guardian}`}</div>}
++          </div>
++
++          {chips < bet && (!round || round.hands.every((hand) => hand.outcome)) && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300/20 bg-rose-950/20 px-3 py-2 text-xs text-rose-100/80"><span>Se agotaron las fichas de práctica.</span><button type="button" onClick={() => setChips(STARTING_CHIPS)} className="rounded-lg border border-amber-200/30 px-3 py-1.5 font-bold text-amber-100">Reponer 500 fichas</button></div>}
++
++          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:justify-center">
++            {(!round || round.hands.every((hand) => hand.outcome)) ? <>
++              {mode === 'duel' && duelComplete ? <button type="button" onClick={newDuel} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-300/15 px-5 font-display text-sm font-black text-amber-100 sm:min-w-52"><RotateCcw className="h-4 w-4" /> Nuevo duelo</button>
++                : <button type="button" onClick={start} disabled={chips < bet} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200/70 border-b-4 border-b-amber-950 bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 px-5 font-display text-sm font-black text-stone-950 shadow-lg disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-52"><Sparkles className="h-4 w-4" /> Repartir</button>}
++            </> : <>
++              <button type="button" onClick={() => perform(hit)} disabled={!round || !canHit(round)} className="min-h-11 rounded-xl border border-amber-200/40 bg-[#211b24] px-4 font-display text-sm font-bold text-amber-100 disabled:opacity-40">Pedir carta</button>
++              <button type="button" onClick={() => perform(stand)} disabled={!round || !canHit(round)} className="min-h-11 rounded-xl border border-white/15 bg-black/25 px-4 font-display text-sm font-bold text-stone-100 disabled:opacity-40">Plantarse</button>
++              <button type="button" onClick={() => perform(doubleDown)} disabled={!round || !canDouble(round)} className="min-h-11 rounded-xl border border-emerald-200/25 bg-emerald-950/35 px-4 font-display text-sm font-bold text-emerald-100 disabled:opacity-35">Doblar</button>
++              <button type="button" onClick={() => perform(splitPair)} disabled={!round || !canSplit(round)} className="min-h-11 rounded-xl border border-violet-200/25 bg-violet-950/30 px-4 font-display text-sm font-bold text-violet-100 disabled:opacity-35">Dividir</button>
++            </>}
++          </div>
++          <div className="mt-2 flex items-center justify-center gap-1 text-center text-[9px] text-stone-500 sm:text-[10px]">{mode === 'duel' ? 'Gana 2 de hasta 3 manos para vencer a Morgath. Sin recompensas de oro.' : 'La práctica no altera tu oro, perfil ni progreso de Bingo.'}</div>
++        </footer>
++      </div>
++    </main>
++  );
++}
+diff --git a/src/components/SplashScreen.tsx b/src/components/SplashScreen.tsx
+index f8aab28..0c0eb39 100644
+--- a/src/components/SplashScreen.tsx
++++ b/src/components/SplashScreen.tsx
+@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
+ import { Play, Volume2, VolumeX } from 'lucide-react';
+ import { GAME_ASSETS } from '../utils/visualAssets';
+ import { soundEngine } from '../utils/sound';
++import { KINGDOM_DISCIPLINES, type DisciplineId } from '../kingdom/kingdomCore';
+ 
+ interface SplashScreenProps {
+-  onEnter: () => void;
++  onEnter: (discipline: DisciplineId) => void;
+   muted: boolean;
+   onToggleMute: () => void;
+ }
+@@ -73,13 +74,13 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
+     };
+   }, [assetUrls]);
+ 
+-  const handleEnter = () => {
++  const handleEnter = (discipline: DisciplineId) => {
+     if (!assetsReady || exiting) return;
+     soundEngine.playBingo();
+     soundEngine.startAmbientMusic();
+     setExiting(true);
+     setTimeout(() => {
+-      onEnter();
++      onEnter(discipline);
+     }, 260);
+   };
+ 
+@@ -88,7 +89,7 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
+     const onKeyDown = (e: KeyboardEvent) => {
+       if (e.key === 'Enter' || e.key === ' ') {
+         e.preventDefault();
+-        handleEnter();
++        handleEnter('bingo');
+       }
+     };
+     window.addEventListener('keydown', onKeyDown);
+@@ -162,22 +163,20 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
+           <div className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-400/70 to-amber-300" />
+         </div>
+ 
+-        <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-black tracking-[0.06em] text-[#FAF3E0] [text-wrap:balance] drop-shadow-[0_6px_26px_rgba(0,0,0,0.98)]">
+-          BINGO <span className="text-amber-300">KINGS</span>
++        <h1 className="font-display text-3xl sm:text-5xl md:text-7xl font-black tracking-[0.04em] text-[#FAF3E0] [text-wrap:balance] drop-shadow-[0_6px_26px_rgba(0,0,0,0.98)]">
++          <span className="block sm:inline">ROYAL</span>{' '}<span className="text-amber-300">KINGDOMS</span>
+         </h1>
+ 
+         <p className="mt-2.5 text-base sm:text-xl font-display font-bold text-amber-100/95 max-w-xl [text-wrap:balance] drop-shadow-[0_3px_12px_rgba(0,0,0,0.95)]">
+-          Duelos de Acero, Hechizos y Pergaminos Rúnicos
++          Una corona. Tres maneras de conquistar el Reino.
+         </p>
+ 
+         <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-stone-300 font-medium drop-shadow">
+-          <span>75 Orbes Rúnicos</span>
++          <span>Progreso compartido</span>
+           <span aria-hidden="true" className="text-amber-400">·</span>
+-          <span>Justas PvP y Duelos IA</span>
++          <span>Disciplinas de mesa</span>
+           <span aria-hidden="true" className="text-amber-400">·</span>
+-          <span>Reliquias Míticas</span>
+-          <span aria-hidden="true" className="text-amber-400">·</span>
+-          <span>Guerra de Clanes</span>
++          <span>Conquista el Reino</span>
+         </div>
+       </div>
+ 
+@@ -201,20 +200,33 @@ export function SplashScreen({ onEnter, muted, onToggleMute }: SplashScreenProps
+             </div>
+           </div>
+         ) : (
+-          <div className="flex flex-col items-center gap-2.5 animate-pop-in">
+-            <button
+-              type="button"
+-              onClick={handleEnter}
+-              data-royal-enter
+-              className="w-full sm:w-auto min-w-[260px] py-4 px-8 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 hover:from-amber-100 hover:to-orange-600 border border-amber-200/70 border-b-[5px] border-b-amber-950 text-stone-950 font-display font-black text-base sm:text-lg shadow-[inset_0_2px_2px_rgba(255,255,255,0.75),0_14px_34px_rgba(217,119,6,0.45)] flex items-center justify-center gap-2.5 transition-all active:translate-y-[3px] active:border-b-2 whitespace-nowrap shrink-0 cursor-pointer"
+-            >
+-              <Play className="w-5 h-5 fill-stone-950" />
+-              <span>Entrar a la Arena</span>
+-            </button>
+-            <span className="text-xs text-stone-300/85">
+-              Pulsa Enter o haz clic para comenzar
+-            </span>
++          <>
++          <div className="grid grid-cols-1 gap-2.5 animate-pop-in sm:grid-cols-3">
++            {KINGDOM_DISCIPLINES.map((discipline) => {
++              const available = discipline.availability === 'available';
++              const card = <>
++                <div className="flex items-center justify-between gap-2">
++                  <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200/45 bg-black/30 font-serif text-2xl text-amber-100">
++                    {discipline.id === 'bingo' ? '▦' : discipline.id === 'blackjack' ? '♣' : '♠'}
++                  </span>
++                  <span className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wider ${available ? 'border-emerald-300/35 bg-emerald-950/60 text-emerald-200' : 'border-stone-400/20 bg-black/30 text-stone-400'}`}>
++                    {available ? 'Disponible' : `Próximamente · V${discipline.plannedVersion}`}
++                  </span>
++                </div>
++                <span className="mt-3 block text-left font-display text-sm font-black tracking-wide text-amber-100">{discipline.title}</span>
++                <span className="mt-1 block min-h-8 text-left text-[11px] leading-relaxed text-stone-300">{discipline.subtitle}</span>
++                <span className={`mt-3 flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-xs font-display font-black ${available ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-orange-700 text-stone-950' : 'border border-white/10 bg-black/25 text-stone-500'}`}>
++                  {available ? <><Play className="h-3.5 w-3.5 fill-current" /> Jugar</> : 'Disciplina sellada'}
++                </span>
++              </>;
++              const frame = `w-full rounded-2xl border p-3 text-left backdrop-blur-md transition-all ${available ? 'border-amber-300/55 bg-[#17111c]/90 shadow-[0_12px_30px_rgba(0,0,0,0.55)] hover:-translate-y-0.5 hover:border-amber-200' : 'border-amber-100/15 bg-[#100d13]/80 opacity-80'}`;
++              return available
++                ? <button key={discipline.id} type="button" data-discipline={discipline.id} onClick={() => handleEnter(discipline.id)} className={`${frame} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200`}>{card}</button>
++                : <div key={discipline.id} data-discipline={discipline.id} aria-disabled="true" className={frame}>{card}</div>;
++            })}
+           </div>
++          <span className="text-center text-[10px] text-stone-300/85 sm:text-xs">El bingo conserva tu progreso. Blackjack ya se puede jugar con fichas de práctica.</span>
++          </>
+         )}
+       </div>
+     </div>
+diff --git a/src/kingdom/kingdomCore.test.ts b/src/kingdom/kingdomCore.test.ts
+new file mode 100644
+index 0000000..ca51025
+--- /dev/null
++++ b/src/kingdom/kingdomCore.test.ts
+@@ -0,0 +1,33 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { KINGDOM_DISCIPLINES, migrateLegacyProfileToKingdomSave } from './kingdomCore';
++
++test('the kingdom menu exposes only disciplines with a playable game', () => {
++  assert.deepEqual(KINGDOM_DISCIPLINES.map(({ id, availability }) => [id, availability]), [
++    ['bingo', 'available'], ['blackjack', 'available'], ['poker', 'coming-soon'],
++  ]);
++});
++
++test('legacy Bingo progress can be projected into the shared contract without mutation', () => {
++  const legacy = { clientId: 'player-1', name: 'Ivan', gamesPlayed: 12, wins: 7, coins: 950, unknownField: { keep: true } };
++  const snapshot = JSON.stringify(legacy);
++  const migrated = migrateLegacyProfileToKingdomSave(legacy);
++  assert.ok(migrated);
++  assert.equal(migrated.schemaVersion, 1);
++  assert.equal(migrated.player, legacy);
++  assert.deepEqual(migrated.disciplineStats, {
++    bingo: { gamesPlayed: 12, wins: 7 }, blackjack: { gamesPlayed: 0, wins: 0 }, poker: null,
++  });
++  assert.equal(migrated.player.coins, 950);
++  assert.equal((migrated.player as unknown as { unknownField: { keep: boolean } }).unknownField.keep, true);
++  assert.equal(JSON.stringify(legacy), snapshot);
++});
++
++test('invalid legacy values are rejected and negative counters are bounded', () => {
++  assert.equal(migrateLegacyProfileToKingdomSave(null), null);
++  assert.equal(migrateLegacyProfileToKingdomSave([]), null);
++  assert.equal(migrateLegacyProfileToKingdomSave({ name: 'Missing ID' }), null);
++  const migrated = migrateLegacyProfileToKingdomSave({ clientId: 'p', name: 'P', gamesPlayed: -4, wins: Infinity });
++  assert.ok(migrated);
++  assert.deepEqual(migrated.disciplineStats.bingo, { gamesPlayed: 0, wins: 0 });
++});
+diff --git a/src/kingdom/kingdomCore.ts b/src/kingdom/kingdomCore.ts
+new file mode 100644
+index 0000000..db8b573
+--- /dev/null
++++ b/src/kingdom/kingdomCore.ts
+@@ -0,0 +1,41 @@
++import type { PlayerProfile } from '../types/game';
++
++export type DisciplineId = 'bingo' | 'blackjack' | 'poker';
++export type DisciplineAvailability = 'available' | 'coming-soon';
++
++export interface DisciplineDefinition {
++  id: DisciplineId;
++  title: string;
++  subtitle: string;
++  availability: DisciplineAvailability;
++  plannedVersion?: number;
++}
++
++export const KINGDOM_DISCIPLINES: readonly DisciplineDefinition[] = [
++  { id: 'bingo', title: 'BINGO KINGS', subtitle: 'Duelos, hechizos y velocidad mental', availability: 'available' },
++  { id: 'blackjack', title: 'BLACKJACK KINGS', subtitle: 'Estrategia, valor y duelo contra el crupier', availability: 'available' },
++  { id: 'poker', title: 'POKER KINGS', subtitle: 'Texas Hold’em y estrategia', availability: 'coming-soon', plannedVersion: 27 },
++] as const;
++
++export interface KingdomSaveV1 {
++  schemaVersion: 1;
++  player: PlayerProfile;
++  disciplineStats: Record<DisciplineId, { gamesPlayed: number; wins: number } | null>;
++}
++
++/** Pure adapter: callers can preview the shared save shape without writing or mutating legacy saves. */
++export function migrateLegacyProfileToKingdomSave(value: unknown): KingdomSaveV1 | null {
++  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
++  const player = value as Partial<PlayerProfile>;
++  if (typeof player.clientId !== 'string' || typeof player.name !== 'string') return null;
++  const safeCount = (n: unknown) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
++  return {
++    schemaVersion: 1,
++    player: value as PlayerProfile,
++    disciplineStats: {
++      bingo: { gamesPlayed: safeCount(player.gamesPlayed), wins: safeCount(player.wins) },
++      blackjack: { gamesPlayed: 0, wins: 0 },
++      poker: null,
++    },
++  };
++}

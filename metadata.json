@@ -1,6 +1,6 @@
 {
-  "name": "Bingo Blitz 75",
-  "description": "Juego de Bingo 75 estilo batalla en tiempo real con potenciadores tácticos, mecánicas de habilidad, ranking global y recompensas diarias.",
+  "name": "Royal Kingdoms",
+  "description": "Un reino medieval de juegos de mesa con Bingo 75 y Blackjack contra guardianes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
