@@ -6,14 +6,17 @@ import type { AdventureNode, AdventureStatus } from '../utils/adventureModel';
 import { RoyalChampionArt } from './RoyalChampionArt';
 import { RoyalLegendBrief } from './RoyalLegend';
 import { RoyalWorldPreview, RoyalWorldSettings } from './RoyalWorld';
+import { RoyalCampaignStage } from './RoyalCampaignStage';
+import '../royal-cinematic18.css';
 import type { WorldOptions } from '../utils/worldsModel';
 import kingdomMap from '../assets/royal-adventure/kingdom-map.webp';
 
 interface Props {profile:PlayerProfile;onChallengeBoss:(boss:CampaignBoss)=>void;onClose:()=>void;worldOptions:WorldOptions;onWorldOptions:(options:WorldOptions)=>void}
 const statusLabel:Record<AdventureStatus,string>={cleared:'Conquistado',available:'Disponible',locked:'Bloqueado'};
 const numeral=(n:number)=>n.toLocaleString('es-ES');
-export class CampaignModal extends React.Component<Props,{selected:string}> {
-  state={selected:nextAdventureNode(this.props.profile).id};
+export class CampaignModal extends React.Component<Props,{selected:string;view:'cinematic'|'map'}> {
+  state:{selected:string;view:'cinematic'|'map'}={selected:nextAdventureNode(this.props.profile).id,view:'cinematic'};
+  private changeView(view:'cinematic'|'map'){this.setState({view},()=>{this.dialog?.querySelector<HTMLElement>(view==='map'?'.rcs-map-return':'.rcs-map-toggle')?.focus({preventScroll:true});});}
   private dialog:HTMLDialogElement|null=null;
   private opener:HTMLElement|null=null;
   private oldOverflow='';
@@ -31,8 +34,10 @@ export class CampaignModal extends React.Component<Props,{selected:string}> {
     <div className="ra-reward" data-earned={status==='cleared'}><span className="ra-kicker">{status==='cleared'?'Premio único ya conseguido':'Premio de primera conquista'}</span><div><span><b>{numeral(boss.rewardCoins)}</b> oro</span><span><b>{boss.rewardTrophies}</b> coronas</span><span><b>{boss.rewardTokens}</b> {boss.rewardTokens===1?'sello':'sellos'}</span></div><small>+80 XP · además del botín normal de partida</small></div>
     <button className="ra-launch" type="button" disabled={status==='locked'} onClick={()=>{if(adventureStatus(this.props.profile,node)!=='locked')onChallengeBoss(boss);}}>{status==='cleared'?'Revancha · sin premio único':status==='locked'?'Territorio bloqueado':'Desafiar al guardián'}</button>
   </aside>;}
-  render(){const {profile,onClose}=this.props,summary=adventureSummary(profile),node=adventureNode(this.state.selected)||nextAdventureNode(profile);return <dialog className="ra-dialog" aria-labelledby="ra-title" aria-modal="true" ref={el=>{this.dialog=el;}}><div className="ra-shell">
-    <header className="ra-header"><div><span className="ra-kicker">Bingo Kings · Aventura</span><h2 id="ra-title">Crónica del reino</h2><p>Conquista los Cinco Señores y explora las rutas de honor.</p></div><div className="ra-counts"><span><b>{summary.main}/5</b> Bastiones</span><span><b>{summary.side}/3</b> Rutas</span><span><b>{summary.total}/{summary.max}</b> Reino</span></div><button className="ra-close" aria-label="Cerrar campaña" type="button" onClick={onClose}>×</button></header>
+  render(){const {profile,onClose}=this.props,summary=adventureSummary(profile),node=adventureNode(this.state.selected)||nextAdventureNode(profile);
+    if(this.state.view==='cinematic')return <dialog className="ra-dialog rcs-dialog" aria-labelledby="ra-title" aria-modal="true" ref={el=>{this.dialog=el;}}><RoyalCampaignStage profile={profile} node={node} worldOptions={this.props.worldOptions} onWorldOptions={this.props.onWorldOptions} onSelect={id=>this.selectNode(id)} onMap={()=>this.changeView('map')} onChallengeBoss={this.props.onChallengeBoss} onClose={onClose}/></dialog>;
+    return <dialog className="ra-dialog" aria-labelledby="ra-title" aria-modal="true" ref={el=>{this.dialog=el;}}><div className="ra-shell">
+    <header className="ra-header"><div><span className="ra-kicker">Bingo Kings · Aventura</span><h2 id="ra-title">Crónica del reino</h2><p>Conquista los Cinco Señores y explora las rutas de honor.</p><button className="rcs-map-return" type="button" onClick={()=>this.changeView('cinematic')}>Vista de territorio</button></div><div className="ra-counts"><span><b>{summary.main}/5</b> Bastiones</span><span><b>{summary.side}/3</b> Rutas</span><span><b>{summary.total}/{summary.max}</b> Reino</span></div><button className="ra-close" aria-label="Cerrar campaña" type="button" onClick={onClose}>×</button></header>
     <div className="ra-body"><div className="ra-layout"><section className="ra-map-column" aria-label="Mapa del reino"><div className="ra-map"><img src={kingdomMap} alt="" aria-hidden="true" draggable={false}/><svg className="ra-roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{ADVENTURE_ROUTES.map(([a,b])=>{const from=adventureNode(a)!,to=adventureNode(b)!,cleared=adventureStatus(profile,to)==='cleared',open=adventureStatus(profile,from)==='cleared'&&adventureStatus(profile,to)!=='locked';return <line key={`${a}-${b}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} data-kind={to.kind} data-route={cleared?'cleared':open?'open':'locked'} vectorEffect="non-scaling-stroke"/>;})}</svg>{ADVENTURE_NODES.map(n=>this.marker(n))}</div><div className="ra-legend"><span><i data-status="cleared"/> Conquistado</span><span><i data-status="available"/> Disponible</span><span><i data-status="locked"/> Bloqueado</span><span><i data-kind="side"/> Ruta opcional</span></div><div className="rw-map-tools"><RoyalWorldPreview worldId={node.id} options={this.props.worldOptions}/><RoyalWorldSettings options={this.props.worldOptions} onChange={this.props.onWorldOptions}/></div></section>{this.detail(node)}</div>
     <nav className="ra-territories" aria-label="Todos los territorios">{ADVENTURE_NODES.map(n=>{const status=adventureStatus(profile,n);return <button type="button" key={n.id} data-status={status} data-kind={n.kind} aria-pressed={node.id===n.id} onClick={()=>this.selectNode(n.id,true)}><span className="ra-list-marker">{n.marker}</span><span><strong>{n.area}</strong><small>{statusLabel[status]}</small></span></button>;})}</nav>
     <p className="ra-note">Las rutas opcionales no bloquean la campaña. Las revanchas mantienen las reglas de la arena, pero no vuelven a conceder el premio único de conquista.</p></div><footer className="ra-footer"><span>{summary.total===summary.max?'¡Todo el reino conquistado!':'Tu crónica se guarda en este navegador.'}</span><button type="button" onClick={onClose}>Volver al bastión</button></footer>

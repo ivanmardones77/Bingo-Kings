@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f9e1a3"/><stop offset=".42" stop-color="#bc8942"/><stop offset=".65" stop-color="#795027"/><stop offset="1" stop-color="#f0c678"/></linearGradient><g id="c"><path d="M1 30V1H30L26 5H8L5 8v18Z" fill="#3b2b1d" stroke="#d5b16a" stroke-width="1"/><path d="M2 25V2h23M6 22V6h16M9 15Q20 16 22 7M7 22Q14 15 15 9" fill="none" stroke="url(#g)" stroke-width="1.7" stroke-linecap="round"/><path d="M3 3l8 3-5 5ZM11 11l4 4-4 4-4-4Z" fill="#e6c27b" stroke="#5d3c20" stroke-width=".6"/><path d="M6 26l3-9 4 3-4 7ZM26 6l-9 3 3 4 7-4Z" fill="url(#g)" stroke="#e8cb86" stroke-width=".5"/></g></defs>
+<path d="M2 2H94V94H2Z" fill="none" stroke="#b78c48" stroke-width="1"/><path d="M5 5H91V91H5Z" fill="none" stroke="#e4c283" stroke-opacity=".65" stroke-width=".6"/>
+<use href="#c"/><use href="#c" transform="translate(96 0) scale(-1 1)"/><use href="#c" transform="translate(0 96) scale(1 -1)"/><use href="#c" transform="translate(96 96) scale(-1 -1)"/>
+</svg>
