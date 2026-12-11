@@ -257,6 +257,7 @@ export interface PlayerProfile {
   matchHistory?: MatchHistoryEntry[];
   clanId?: string | null;
   cosmetics?: Partial<Record<'portrait' | 'title' | 'frame' | 'banner', string>>; // optional local cosmetic selections
+  forgeOwned?: string[]; // Permanent cosmetic purchases from Royal Forge; absent in legacy saves.
 }
 
 export type ClanEmblemId = 'dragon' | 'lion' | 'iron' | 'raven' | 'griffin' | 'crown';

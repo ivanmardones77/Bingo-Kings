@@ -25,8 +25,6 @@ import {
   Check,
   Skull,
   Swords,
-  Coins,
-  Hammer,
   Music,
   ScrollText,
   Crown,
@@ -62,7 +60,6 @@ import {
   CAMPAIGN_BOSSES,
   CLAN_EMBLEMS,
   DEFAULT_PLAYER_STATS,
-  MAX_RELIC_LEVEL,
   MYTHIC_RELICS,
   POWERUP_CATALOG,
   RIVAL_POOL,
@@ -78,9 +75,6 @@ import {
   getLeagueInfo,
   getNearBingoCellKeys,
   getNobilityRank,
-  getRelicLevel,
-  getRelicStatsAtLevel,
-  getRelicUpgradeCost,
   getTodayDateString,
   isNearBingo,
   loadPlayerProfile,
@@ -120,6 +114,10 @@ import './royal-profile10.css';
 import './royal-collection11.css';
 import './royal-achievements12.css';
 import './royal-progression13.css';
+import './royal-forge14.css';
+import { RoyalForge } from './components/RoyalForge';
+import { performSavedForge, forgeFeedback } from './utils/forgeModel';
+import type { ForgeAction, ForgeFeedback } from './utils/forgeModel';
 import { RoyalProgressionMini } from './components/RoyalProgression';
 import { claimSavedProgression } from './utils/progressionModel';
 import { PlayerIdentityArt } from './components/RoyalPlayerCosmetics';
@@ -2336,41 +2334,24 @@ export default function App() {
     });
   };
 
-  // Toggle Mythic Relic (keep 1 to 2 equipped)
-  const toggleRelic = (id: RelicId) => {
-    soundEngine.playPowerUp();
-    haptics.scrub();
-    updateProfile((prev) => {
-      const current: RelicId[] =
-        prev.equippedRelics && prev.equippedRelics.length > 0
-          ? prev.equippedRelics
-          : ['chalice', 'crown'];
-      if (current.includes(id)) {
-        if (current.length <= 1) return prev;
-        return { ...prev, equippedRelics: current.filter((x) => x !== id) };
+  // One explicit, locally persisted transaction for each confirmed forge action.
+  const handleForgeAction = (action: ForgeAction): ForgeFeedback => {
+    if (phase !== 'LOBBY') return { ok: false, message: 'La forja solo esta disponible antes de combatir.' };
+    try {
+      const result = performSavedForge(profile, action, localStorage);
+      if (result.ok === true) {
+        setProfile(result.profile);
+        // Feedback must never turn a committed purchase into an apparent failure.
+        try {
+          if (action.type === 'upgrade' || action.type === 'buy') {
+            soundEngine.playForge(); haptics.forge();
+          } else {
+            soundEngine.playPowerUp(); haptics.scrub();
+          }
+        } catch { /* optional audio/haptics */ }
       }
-      const next = [...current, id];
-      if (next.length > 2) next.shift();
-      return { ...prev, equippedRelics: next };
-    });
-  };
-
-  // Upgrade / Forge a Mythic Relic with coins
-  const handleUpgradeRelic = (id: RelicId) => {
-    const currentLevel = getRelicLevel(id, profile.relicLevels);
-    const cost = getRelicUpgradeCost(currentLevel);
-    if (cost === null || profile.coins < cost) return;
-
-    soundEngine.playForge();
-    haptics.forge();
-    updateProfile((prev) => ({
-      ...prev,
-      coins: Math.max(0, prev.coins - cost),
-      relicLevels: {
-        ...(prev.relicLevels || {}),
-        [id]: Math.min(MAX_RELIC_LEVEL, currentLevel + 1),
-      },
-    }));
+      return forgeFeedback(result);
+    } catch { return { ok: false, message: 'No se pudo acceder al guardado local.' }; }
   };
 
   // Claim a completed Daily Kingdom Quest
@@ -2709,7 +2690,7 @@ export default function App() {
               <div className="royal-lobby-tabs" role="group" aria-label="Preparación de partida">
                 <button type="button" aria-pressed={lobbySection === 'arena'} aria-controls="royal-lobby-arena" onClick={() => setLobbySection('arena')}><Swords className="w-4 h-4" aria-hidden="true" /><span>Arena</span></button>
                 <button type="button" aria-pressed={lobbySection === 'grimoire'} aria-controls="royal-lobby-grimoire" onClick={() => setLobbySection('grimoire')}><BookOpen className="w-4 h-4" aria-hidden="true" /><span>Grimorio</span><small>{profile.loadout.length}/3</small></button>
-                <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Reliquias</span><small>{equippedRelicIds.length}/2</small></button>
+                <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Forja y tienda</span><small>{equippedRelicIds.length}/2</small></button>
               </div>
               {/* Arena Mode Selector & Launch */}
               <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
@@ -2986,150 +2967,8 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Passive Mythic Relics Showcase, Equip & Forge Upgrade */}
-              <div id="royal-lobby-relics" data-lobby-panel="relics" className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
-                <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div>
-                      <h2 className="font-display font-black text-base text-[#FAF3E0] drop-shadow flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-amber-300" />
-                        <span>Forja de Reliquias Míticas</span>
-                      </h2>
-                      <p className="text-xs text-stone-300">
-                        Equipa hasta 2 reliquias y fórjalas con oro hasta Nivel 5
-                      </p>
-                    </div>
-                    <span className="rounded-xl bg-[#09070B] border border-amber-400/35 px-3 py-1 font-mono-tabular font-black text-xs text-amber-300 shadow-[inset_0_2px_5px_rgba(0,0,0,0.8)] shrink-0">
-                      {equippedRelicIds.length}/2 equipadas
-                    </span>
-                  </div>
-
-                  {/* Active Combined Bonuses Strip */}
-                  <div className="mb-3.5 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-display font-bold text-amber-200">
-                      Aura Pasiva Total:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular font-black">
-                      <span className="text-cyan-300">
-                        Vel. Maná ×{relicBonuses.manaSpeedMult.toFixed(2)}
-                      </span>
-                      <span className="text-emerald-300">
-                        +{relicBonuses.passiveManaPerSec.toFixed(1)}⚡/s
-                      </span>
-                      <span className="text-amber-300">
-                        +{Math.round((relicBonuses.scoreBonusMult - 1) * 100)}% Puntos
-                      </span>
-                      {relicBonuses.bingoBonusMult > 1 && (
-                        <span className="text-rose-300">
-                          +{Math.round((relicBonuses.bingoBonusMult - 1) * 100)}% Bingo
-                        </span>
-                      )}
-                      {relicBonuses.startManaBonus > 0 && (
-                        <span className="text-sky-300">
-                          +{relicBonuses.startManaBonus}⚡ inicial
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {MYTHIC_RELICS.map((relic) => {
-                      const equipped = equippedRelicIds.includes(relic.id);
-                      const level = getRelicLevel(relic.id, profile.relicLevels);
-                      const upgradeCost = getRelicUpgradeCost(level);
-                      const canAfford =
-                        upgradeCost !== null && profile.coins >= upgradeCost;
-                      const scaled = getRelicStatsAtLevel(relic, level);
-                      const frameAura =
-                        level >= 5
-                          ? 'from-yellow-200 via-amber-400 to-orange-700 shadow-[0_0_20px_rgba(251,191,36,0.65)]'
-                          : level >= 3
-                          ? 'from-cyan-200 via-amber-400 to-amber-800 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
-                          : equipped
-                          ? 'from-amber-200 via-amber-400 to-amber-800 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
-                          : 'from-stone-600 to-stone-800';
-
-                      return (
-                        <div
-                          key={relic.id}
-                          className={`rounded-2xl p-3 transition-all flex flex-col justify-between gap-2.5 border-b-4 ${
-                            equipped
-                              ? 'bg-gradient-to-b from-amber-400/22 via-amber-700/18 to-[#1B1316] border border-amber-300 border-b-amber-700 text-[#FAF3E0] shadow-[0_8px_18px_rgba(217,119,6,0.25),inset_0_1px_2px_rgba(255,235,190,0.24)]'
-                              : 'bg-gradient-to-b from-[#261E2B] to-[#130E16] border border-amber-400/15 border-b-[#070509] text-stone-300 shadow-[inset_0_1px_1px_rgba(255,220,165,0.1)]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleRelic(relic.id)}
-                            className="flex items-center gap-3 text-left w-full group"
-                          >
-                            <div
-                              className={`w-16 h-16 rounded-xl p-[2px] shrink-0 bg-gradient-to-b ${frameAura}`}
-                            >
-                              <div className="w-full h-full rounded-[10px] overflow-hidden bg-[#09070B]">
-                                <img
-                                  src={GAME_ASSETS[relic.imageKey]}
-                                  alt={relic.name}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="font-display font-extrabold text-xs sm:text-sm text-[#FAF3E0] truncate">
-                                  {relic.name}
-                                </span>
-                                <span className="font-mono-tabular text-[10px] font-black text-amber-200 shrink-0">
-                                  Nv. {level}/{MAX_RELIC_LEVEL}
-                                </span>
-                              </div>
-                              <div className="text-[11px] font-mono-tabular font-bold text-cyan-300 mt-1">
-                                +{scaled.passiveManaPerSec.toFixed(1)}⚡/s · ×{scaled.manaSpeedMult.toFixed(2)} maná · +{Math.round((scaled.scoreBonusMult - 1) * 100)}% pts
-                              </div>
-                              <div className="text-[10px] text-stone-300/90 mt-0.5 flex items-center gap-1.5">
-                                <span>{equipped ? 'Equipada' : 'Toca para equipar'}</span>
-                                {scaled.startManaBonus > 0 && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>+{scaled.startManaBonus}⚡ inicial</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </button>
-
-                          <div className="pt-2 border-t border-amber-400/15 flex items-center justify-between gap-2">
-                            {upgradeCost !== null ? (
-                              <button
-                                type="button"
-                                disabled={!canAfford}
-                                onClick={() => handleUpgradeRelic(relic.id)}
-                                className={`w-full py-1.5 px-3 rounded-xl text-[11px] font-display font-black flex items-center justify-center gap-1.5 border-b-[3px] transition-all active:translate-y-[1px] ${
-                                  canAfford
-                                    ? 'bg-gradient-to-b from-amber-300 to-amber-600 hover:from-amber-200 hover:to-amber-500 border-amber-950 text-stone-950 shadow'
-                                    : 'bg-[#0C090F] border-black text-stone-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <Hammer className="w-3.5 h-3.5" />
-                                <span>Forjar Nv. {level + 1}</span>
-                                <span className="font-mono-tabular inline-flex items-center gap-0.5 ml-1">
-                                  · {upgradeCost} <Coins className="w-3 h-3" />
-                                </span>
-                              </button>
-                            ) : (
-                              <div className="w-full py-1.5 px-3 rounded-xl bg-amber-500/15 border border-amber-300/40 text-center text-[11px] font-display font-black text-amber-200">
-                                ✦ Reliquia Maestra (Nivel Máximo)
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              {/* Royal Forge 14: existing relics plus cosmetic marketplace */}
+              <RoyalForge profile={profile} equippedRelicIds={equippedRelicIds} relicBonuses={relicBonuses} onAction={handleForgeAction} />
             </section>
 
             {/* Right Column: Champion Profile, Private Citadel Room & Shortcuts */}
