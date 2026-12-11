@@ -142,15 +142,13 @@ export function BingoCard({
             </div>
             <span className="royal-card-progress-value" aria-hidden="true">{markedCount}/{numberedCells.length}</span>
           </div>
-          {isNearAnyBingo && <span className="royal-near-label font-display">¡A 1 de Bingo!</span>}
+          <span data-royal-near={isNearAnyBingo} className="royal-card-state-label font-display" title={isNearAnyBingo ? '¡A 1 runa de cantar Bingo!' : 'En juego'}>{isNearAnyBingo ? '¡A 1!' : 'En juego'}</span>
+          <span data-royal-shield={shieldActive} className="royal-card-state-label font-display" title={shieldActive ? 'Égida de Hierro activa · Protegido contra maldiciones' : 'Égida de Hierro inactiva'}>
+            <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
+            {shieldActive ? 'Égida activa' : 'Sin égida'}
+          </span>
         </div>
 
-        {shieldActive && (
-          <div className="mb-1.5 sm:mb-2 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold text-cyan-200 bg-[#0D0A10]/85 border border-cyan-400/60 rounded-xl py-1 px-3 relative z-10 shadow">
-            <Shield className="w-3.5 h-3.5 text-cyan-300" />
-            <span>Égida de Hierro Activa · Protegido contra maldiciones</span>
-          </div>
-        )}
 
         {/* Forged Heraldic B-I-N-G-O Header Plaques */}
         <div className={`grid grid-cols-5 gap-1 ${compact ? 'sm:gap-1.5 mb-1' : 'sm:gap-1.5 mb-1 sm:mb-1.5'} relative z-10`}>

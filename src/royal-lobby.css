@@ -59,3 +59,64 @@
 @media (min-width:1151px) and (max-width:1350px){[data-royal-lobby-active="true"]>header>div{flex-wrap:wrap;height:auto;min-height:62px;padding-block:8px;gap:8px;}[data-royal-lobby-active="true"]>header nav{order:3;flex:0 0 100%;overflow-x:auto;padding-block:3px;}[data-royal-lobby-active="true"]>header nav button{min-height:38px;}}
 [data-royal-lobby] :is([data-royal-arena],[data-royal-launch]):focus-visible{outline-offset:-4px;}
 [data-royal-lobby] [data-royal-arena][aria-pressed=true]::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border:2px solid #ffd783;box-shadow:inset 0 0 6px #ffd476, inset 0 0 13px #dca14470;}
+
+/* ROYAL LOBBY 08 - second screen only. On touch layouts all original sections remain visible. */
+[data-royal-lobby] .royal-lobby-tabs {display:none;}
+@media (min-width:1024px) {
+  [data-royal-lobby-active="true"]>main {padding-block:12px;}
+  [data-royal-lobby-active="true"] [data-royal-lobby] {gap:14px;}
+  [data-royal-lobby-active="true"] [data-royal-lobby] :is(.royal-main-column,.royal-side-column) {gap:10px;}
+  [data-royal-lobby] .royal-lobby-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:linear-gradient(145deg,#2c261d,#100e0b);border:1px solid #aa8d60;box-shadow:0 6px 12px #0008,inset 0 0 0 2px #13100b;}
+  [data-royal-lobby] .royal-lobby-tabs button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;min-width:0;padding:5px 6px;background:linear-gradient(#2c2922,#181612);border:1px solid #786243;color:#dfcdae;font-family:var(--font-display,Georgia,serif);font-weight:800;font-size:13px;line-height:1.2;white-space:nowrap;}
+  [data-royal-lobby] .royal-lobby-tabs button svg {flex-shrink:0;}
+  [data-royal-lobby] .royal-lobby-tabs button small {font:700 10px/1.2 ui-monospace,monospace;color:#e5bc70;border:1px solid #8e744d;background:#13100a;padding:3px 4px;border-radius:3px;}
+  [data-royal-lobby] .royal-lobby-tabs button[aria-pressed=true] {color:#fff2cf;background:linear-gradient(#775532,#362718);border-color:#e4bf79;box-shadow:inset 0 0 0 1px #e0b96a35,0 1px 5px #0008;}
+  [data-royal-lobby] .royal-main-column[data-lobby-section="arena"]>[data-lobby-panel]:not([data-lobby-panel="arena"]),
+  [data-royal-lobby] .royal-main-column[data-lobby-section="grimoire"]>[data-lobby-panel]:not([data-lobby-panel="grimoire"]),
+  [data-royal-lobby] .royal-main-column[data-lobby-section="relics"]>[data-lobby-panel]:not([data-lobby-panel="relics"]) {display:none;}
+  [data-royal-lobby-active="true"] [data-royal-lobby] .royal-panel>div {padding:12px;}
+  [data-royal-lobby] .royal-lobby-intro {align-items:center;gap:8px;}
+  [data-royal-lobby] .royal-lobby-intro h1 {font-size:clamp(23px,2.1vw,33px);line-height:1.06;}
+  [data-royal-lobby] .royal-lobby-intro .royal-hero-crest>div {width:64px;max-width:64px;}
+  /* The five example orbs are decorative; retain the arena art and all controls. */
+  [data-royal-lobby] [data-lobby-panel="arena"] .royal-orb-tray {display:none;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] .royal-arena-grid {margin-top:9px;gap:7px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] [data-royal-arena] {min-height:110px;padding:0 7px 7px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] .royal-arena-art {width:calc(100% + 14px);margin:0 -7px 5px;height:clamp(55px,10vh,90px);min-height:55px;flex:0 0 auto;aspect-ratio:auto;}
+  [data-royal-lobby] .royal-arena-title span:first-child {font-size:clamp(12px,1.08vw,16px);}
+  [data-royal-lobby] .royal-arena-title+div {font-size:11px;line-height:1.2;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] .royal-lobby-blessing {margin-top:8px;padding:6px 8px;gap:4px;font-size:11px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] .royal-lobby-options {margin-top:8px;padding-top:8px;gap:7px;}
+  [data-royal-lobby] .royal-lobby-options>div {gap:7px;}
+  [data-royal-lobby] .royal-lobby-options :is([data-royal-count],label) {padding:6px 8px;min-height:36px;}
+  [data-royal-lobby] .royal-lobby-options [data-royal-count] {min-height:46px;}
+  [data-royal-lobby] .royal-lobby-options label {gap:6px;}
+  [data-royal-lobby] .royal-lobby-assists label {min-height:42px;}
+  [data-royal-lobby] .royal-lobby-launch {gap:7px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] [data-royal-launch] {min-height:45px;padding:7px 6px;white-space:normal;line-height:1.15;}
+  [data-royal-lobby] [data-lobby-panel="grimoire"] [data-royal-spell] {min-width:0;padding:8px;gap:5px;}
+  [data-royal-lobby] [data-lobby-panel="grimoire"] .royal-spell-art {width:25px;height:25px;}
+  [data-royal-lobby] [data-lobby-panel="relics"] .grid {gap:7px;}
+  [data-royal-lobby] [data-lobby-panel="relics"] .grid>div {min-width:0;padding:9px;gap:6px;}
+  [data-royal-lobby] [data-lobby-panel="relics"] .grid>div>button {gap:7px;}
+  [data-royal-lobby] [data-lobby-panel="relics"] .grid>div>button>div:first-child {width:48px;height:48px;}
+  [data-royal-lobby] [data-lobby-panel="relics"] .grid>div>button .truncate {white-space:normal;overflow-wrap:anywhere;}
+  /* Keep the right column in its existing order, only tighten decorative padding. */
+  [data-royal-lobby] .royal-side-column>.royal-panel>div {gap:8px;}
+  [data-royal-lobby] .royal-side-column .royal-profile-emblem {width:44px;height:44px;}
+  [data-royal-lobby] .royal-side-column .royal-profile-emblem .royal-emblem-icon {width:36px;height:36px;}
+  [data-royal-lobby] .royal-side-column [data-royal-emblem] {min-height:37px;}
+  [data-royal-lobby] .royal-side-column .royal-emblem-icon {width:27px;height:27px;}
+  [data-royal-lobby] .royal-side-column .royal-stats>div {padding:7px 6px;}
+  [data-royal-lobby] .royal-side-column>button>div {padding:9px;}
+  [data-royal-lobby] .royal-side-column>.grid>button {padding:8px;min-width:0;}
+  [data-royal-lobby] .royal-side-column>.grid>button>div:last-child {width:30px;height:30px;}
+}
+@media (min-width:1024px) and (max-height:740px) {
+  [data-royal-lobby-active="true"]>main {padding-block:8px;}
+  [data-royal-lobby-active="true"] [data-royal-lobby] .royal-panel>div {padding:9px;}
+  [data-royal-lobby] .royal-lobby-intro .royal-hero-crest>div {width:52px;max-width:52px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] .royal-arena-art {height:55px;}
+  [data-royal-lobby-active="true"] [data-lobby-panel="arena"] [data-royal-arena] {min-height:100px;}
+  [data-royal-lobby] .royal-lobby-tabs button {min-height:35px;}
+}

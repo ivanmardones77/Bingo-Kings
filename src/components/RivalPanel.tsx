@@ -1,4 +1,4 @@
-import { RoyalEmblem } from './RoyalEmblem';
+import { RoyalChampionArt } from './RoyalChampionArt';
 import { Snowflake, AlertTriangle, Trophy, Droplets, Shield, MessageSquare } from 'lucide-react';
 import { RivalState } from '../types/game';
 import { AVATARS, BATTLE_EMOTES } from '../utils/bingoEngine';
@@ -121,9 +121,9 @@ export function RivalPanel({
         <div className="flex items-center justify-between gap-2 relative z-10">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className={`relative w-11 h-11 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-300/50 shadow-[inset_0_2px_3px_rgba(255,255,255,0.4),0_4px_10px_rgba(0,0,0,0.55)] flex items-center justify-center text-lg shrink-0`}
+              className={`royal-rival-portrait relative w-11 h-11 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-300/50 shadow-[inset_0_2px_3px_rgba(255,255,255,0.4),0_4px_10px_rgba(0,0,0,0.55)] flex items-center justify-center text-lg shrink-0`}
             >
-              <RoyalEmblem id={avatar.id} />
+              <RoyalChampionArt name={rival.profile.name} avatarId={avatar.id} isHuman={Boolean(rival.isHumanPvp)} eager />
               {isShielded && (
                 <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-cyan-400 text-stone-950 border border-white/70 flex items-center justify-center shadow animate-pulse">
                   <Shield className="w-3 h-3" />

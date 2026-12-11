@@ -100,6 +100,8 @@ import royalCrest from './assets/royal-lobby/crest.svg';
 import './royal-lobby.css';
 import './royal-ui02.css';
 import './royal-combat03.css';
+import './royal-champions05.css';
+import { RoyalChampionArt } from './components/RoyalChampionArt';
 import { RoyalBattleStandard, RoyalSpellArt, RoyalBingoPatterns } from './components/RoyalCombatArt';
 import { RoyalClanEmblem } from './components/RoyalClanEmblem';
 import { BingoBall3D } from './components/BingoBall3D';
@@ -211,6 +213,7 @@ export default function App() {
   );
   const [useTurboStart, setUseTurboStart] = useState(false);
   const [activeBoss, setActiveBoss] = useState<CampaignBoss | null>(null);
+  const [lobbySection, setLobbySection] = useState<'arena' | 'grimoire' | 'relics'>('arena');
   const [joinCodeInput, setJoinCodeInput] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
     const params = new URLSearchParams(window.location.search);
@@ -2675,11 +2678,16 @@ export default function App() {
         {phase === 'LOBBY' && (
           <div data-royal-lobby className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left / Main Arena + Modes + Grimoire Draft */}
-            <section className="royal-main-column lg:col-span-7 flex flex-col gap-5">
+            <section data-lobby-section={lobbySection} className="royal-main-column lg:col-span-7 flex flex-col gap-5">
+              <div className="royal-lobby-tabs" role="group" aria-label="Preparación de partida">
+                <button type="button" aria-pressed={lobbySection === 'arena'} aria-controls="royal-lobby-arena" onClick={() => setLobbySection('arena')}><Swords className="w-4 h-4" aria-hidden="true" /><span>Arena</span></button>
+                <button type="button" aria-pressed={lobbySection === 'grimoire'} aria-controls="royal-lobby-grimoire" onClick={() => setLobbySection('grimoire')}><BookOpen className="w-4 h-4" aria-hidden="true" /><span>Grimorio</span><small>{profile.loadout.length}/3</small></button>
+                <button type="button" aria-pressed={lobbySection === 'relics'} aria-controls="royal-lobby-relics" onClick={() => setLobbySection('relics')}><Sparkles className="w-4 h-4" aria-hidden="true" /><span>Reliquias</span><small>{equippedRelicIds.length}/2</small></button>
+              </div>
               {/* Arena Mode Selector & Launch */}
-              <div className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
+              <div id="royal-lobby-arena" data-lobby-panel="arena" className="royal-panel rounded-[26px] p-[2px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_22px_50px_rgba(0,0,0,0.82)]">
                 <div className="rounded-[24px] bg-gradient-to-b from-[#261B29]/95 via-[#18121B]/95 to-[#0E0A11]/95 backdrop-blur-md p-5 sm:p-6 shadow-[inset_0_2px_4px_rgba(255,220,165,0.16),inset_0_-8px_18px_rgba(0,0,0,0.75)]">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="royal-lobby-intro flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-1.5">
                         Elige Campo de Batalla · 75 Orbes en Tiempo Real
@@ -2750,7 +2758,7 @@ export default function App() {
                   </div>
 
                   {/* Daily Kingdom Blessing Banner */}
-                  <div className="mt-4 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="royal-lobby-blessing mt-4 rounded-xl bg-[#09070B] border border-amber-400/25 px-3.5 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
                       <span className="font-display font-extrabold text-amber-200 truncate">
@@ -2763,7 +2771,7 @@ export default function App() {
                   </div>
 
                   {/* Dual-Card Royal Challenge Selector + Launch */}
-                  <div className="mt-4 pt-4 border-t border-amber-400/15 flex flex-col gap-3.5">
+                  <div className="royal-lobby-options mt-4 pt-4 border-t border-amber-400/15 flex flex-col gap-3.5">
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
@@ -2824,7 +2832,7 @@ export default function App() {
                     </label>
 
                     {/* Intuitive Gameplay Assists */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="royal-lobby-assists grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs rounded-xl bg-[#09070B] border border-sky-400/20 px-3 py-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
                         <input
                           type="checkbox"
@@ -2860,7 +2868,7 @@ export default function App() {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="royal-lobby-launch grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
                         type="button"
                         onClick={startBotBattle}
@@ -2896,7 +2904,7 @@ export default function App() {
               </div>
 
               {/* 8-Skill Grimoire Draft */}
-              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+              <div id="royal-lobby-grimoire" data-lobby-panel="grimoire" className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/55 via-stone-600/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
                   <div className="flex items-center justify-between gap-2 mb-3.5">
                     <div>
@@ -2930,7 +2938,7 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between">
                             <div className="w-8 h-8 rounded-xl bg-[#09070B] border border-amber-400/20 shadow-[inset_0_2px_4px_rgba(0,0,0,0.85)] flex items-center justify-center">
-                              {POWERUP_ICONS[skill.id]}
+                              <RoyalSpellArt id={skill.id} />
                             </div>
                             <span className="font-mono-tabular text-[11px] font-black text-amber-300 bg-[#09070B] border border-amber-400/20 rounded-lg px-2 py-0.5">
                               {skill.cost}⚡
@@ -2952,7 +2960,7 @@ export default function App() {
               </div>
 
               {/* Passive Mythic Relics Showcase, Equip & Forge Upgrade */}
-              <div className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+              <div id="royal-lobby-relics" data-lobby-panel="relics" className="royal-panel rounded-[24px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/40 to-stone-950 shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
                 <div className="rounded-[22px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 p-5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.12),inset_0_-6px_14px_rgba(0,0,0,0.7)]">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
@@ -3481,7 +3489,7 @@ export default function App() {
         {/* ================= MATCHMAKING (BOT) ================= */}
         {phase === 'MATCHMAKING' && rival && (
           <div data-royal-view="matchmaking" className="flex-1 flex items-center justify-center py-10">
-            <div className="royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+            <div className="royal-champions-versus royal-stage-panel w-full max-w-md rounded-[26px] p-[3px] bg-gradient-to-b from-amber-300/75 via-amber-600/45 to-stone-950 shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
               <div className="rounded-[23px] bg-gradient-to-b from-[#231B26] via-[#16121A] to-[#0D0A10] p-8 text-center shadow-[inset_0_2px_4px_rgba(255,220,165,0.16)]">
                 <div className="text-xs font-display font-extrabold text-amber-300 tracking-wide mb-2">
                   {activeArena.name}
@@ -3490,7 +3498,7 @@ export default function App() {
                   ¡Retador en la Arena!
                 </h2>
 
-                <div className="rounded-2xl bg-[#09070B] border border-amber-400/20 p-5 mb-6 shadow-[inset_0_4px_12px_rgba(0,0,0,0.88)] flex items-center justify-center gap-6">
+                <div className="royal-duel-lineup rounded-2xl bg-[#09070B] border border-amber-400/20 p-5 mb-6 shadow-[inset_0_4px_12px_rgba(0,0,0,0.88)] flex items-center justify-center gap-6">
                   <div className="flex flex-col items-center gap-2">
                     <div
                       className={`royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
@@ -3511,14 +3519,14 @@ export default function App() {
 
                   <div className="flex flex-col items-center gap-2">
                     <div
-                      className={`royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${
+                      className={`royal-versus-portrait royal-versus-emblem w-16 h-16 rounded-2xl bg-gradient-to-br ${
                         (
                           AVATARS.find((a) => a.id === rival.profile.avatarId) ||
                           AVATARS[0]
                         ).bg
                       } border-2 border-amber-200/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),0_8px_16px_rgba(0,0,0,0.65)] flex items-center justify-center text-3xl`}
                     >
-                      <RoyalEmblem id={rival.profile.avatarId} />
+                      <RoyalChampionArt name={rival.profile.name} avatarId={rival.profile.avatarId} isHuman={Boolean(rival.isHumanPvp)} bossId={activeBoss?.id} eager />
                     </div>
                     <div className="font-display font-bold text-sm text-[#FAF3E0]">
                       {rival.profile.name}
@@ -3543,7 +3551,7 @@ export default function App() {
             {/* Compact Forged Iron & Bronze Scoreboard Top Battle HUD */}
             <div className="royal-stage-panel royal-hud rounded-[16px] sm:rounded-[20px] p-[2px] bg-gradient-to-b from-amber-300/65 via-amber-700/45 to-stone-950 shadow-[0_10px_24px_rgba(0,0,0,0.72)]">
               <div className="rounded-[14px] sm:rounded-[18px] bg-gradient-to-b from-[#231B26]/95 via-[#16121A]/95 to-[#0D0A10]/95 px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[inset_0_2px_4px_rgba(255,220,165,0.14),inset_0_-4px_10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0">
+                <div className="royal-hud-stats flex items-center gap-1.5 sm:gap-2.5 flex-wrap min-w-0">
                   <div className="rounded-lg sm:rounded-xl bg-[#09070B] border border-amber-400/20 px-2 sm:px-3 py-0.5 sm:py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
                     <div className="text-[9px] font-display font-bold text-stone-400 leading-none">
                       Gloria · <span className="hidden sm:inline">{activeArena.name}</span>
@@ -3624,7 +3632,56 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Stable alert rail: reserve both rows throughout the match. */}
+                <div className="royal-alert-rail">
+                {/* Cursed Orb Alert (compact inline strip directly between balls and card) */}
+                {cursedAlert ? (
+                  <div
+                    data-royal-alert="curse"
+                    className={`rounded-xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
+                      playerCards.length === 1
+                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Skull className="w-4 h-4 text-rose-300 shrink-0" />
+                      <span className="text-xs font-display font-bold text-[#FAF3E0] truncate">
+                        Orbe Maldito {cursedAlert.letter}-{cursedAlert.number}
+                        {playerCards.length > 1 ? ` (C${cursedAlert.cardIndex + 1})` : ''} (
+                        {Math.max(1, Math.ceil((cursedAlert.expiresAt - nowMs) / 1000))}s)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono-tabular font-black text-rose-200 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
+                      +250 pts
+                    </span>
+                  </div>
+                ) : <div data-royal-alert="curse" className="royal-alert-idle">Sin maldición activa</div>}
+
+                {/* Active Skill Challenge Banner (compact inline strip) */}
+                {activeSkill ? (
+                  <div
+                    data-royal-alert="skill"
+                    className={`rounded-xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
+                      playerCards.length === 1
+                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
+                      <span className="text-xs font-display font-bold text-emerald-100 truncate">
+                        {activeSkill.instruction}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono-tabular font-black text-amber-300 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
+                      {activeSkill.rewardText} · {Math.max(1, Math.ceil((activeSkill.expiresAt - nowMs) / 1000))}s
+                    </span>
+                  </div>
+                ) : <div data-royal-alert="skill" className="royal-alert-idle">Desafío rúnico · En espera</div>}
+                </div>
+
+                <div className="royal-hud-timer flex items-center gap-2 shrink-0">
                   <div
                     data-royal-urgent={timeLeftSec <= 15}
                     role="timer"
@@ -3777,53 +3834,9 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Cursed Orb Alert (compact inline strip directly between balls and card) */}
-                {cursedAlert && (
-                  <div
-                    className={`rounded-xl bg-gradient-to-r from-rose-950/95 via-rose-900/85 to-rose-950/95 border border-rose-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
-                      playerCards.length === 1
-                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Skull className="w-4 h-4 text-rose-300 shrink-0" />
-                      <span className="text-xs font-display font-bold text-[#FAF3E0] truncate">
-                        Orbe Maldito {cursedAlert.letter}-{cursedAlert.number}
-                        {playerCards.length > 1 ? ` (C${cursedAlert.cardIndex + 1})` : ''} (
-                        {Math.max(1, Math.ceil((cursedAlert.expiresAt - nowMs) / 1000))}s)
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono-tabular font-black text-rose-200 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
-                      +250 pts
-                    </span>
-                  </div>
-                )}
-
-                {/* Active Skill Challenge Banner (compact inline strip) */}
-                {activeSkill && (
-                  <div
-                    className={`rounded-xl bg-gradient-to-r from-emerald-950/95 via-emerald-900/80 to-teal-950/95 border border-emerald-400 px-3 py-1 flex items-center justify-between gap-2 shadow-md animate-pop-in w-full mx-auto ${
-                      playerCards.length === 1
-                        ? 'lg:max-w-[clamp(320px,calc(100dvh-325px),440px)]'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
-                      <span className="text-xs font-display font-bold text-emerald-100 truncate">
-                        {activeSkill.instruction}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono-tabular font-black text-amber-300 bg-[#09070B]/85 px-2 py-0.5 rounded shrink-0">
-                      {activeSkill.rewardText} · {Math.max(1, Math.ceil((activeSkill.expiresAt - nowMs) / 1000))}s
-                    </span>
-                  </div>
-                )}
-
                 {/* Dual-Card Quick Switcher Tabs on Mobile/Tablet (keeps balls directly over active card with zero scroll) */}
                 {playerCards.length > 1 && (
-                  <div className="xl:hidden grid grid-cols-2 gap-2">
+                  <div className="royal-card-switch xl:hidden grid grid-cols-2 gap-2">
                     {playerCards.map((cGrid, idx) => {
                       const pendingCalled = cGrid
                         .flat()

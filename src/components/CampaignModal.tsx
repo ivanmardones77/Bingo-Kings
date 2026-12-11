@@ -1,4 +1,4 @@
-import { RoyalEmblem } from './RoyalEmblem';
+import { RoyalChampionArt } from './RoyalChampionArt';
 import { Check, Coins, Crown, Lock, Play, Swords, X, Zap } from 'lucide-react';
 import { CampaignBoss, PlayerProfile } from '../types/game';
 import { ARENA_MODES, AVATARS, CAMPAIGN_BOSSES } from '../utils/bingoEngine';
@@ -60,7 +60,7 @@ export function CampaignModal({
               return (
                 <div
                   key={boss.id}
-                  className={`rounded-2xl p-3.5 sm:p-4 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  className={`royal-campaign-row rounded-2xl p-3.5 sm:p-4 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                     isCurrent && !isCleared
                       ? 'bg-gradient-to-b from-amber-500/20 via-amber-900/25 to-[#120E15] border-amber-300/80 shadow-[0_0_24px_rgba(245,158,11,0.2)]'
                       : isCleared
@@ -70,15 +70,15 @@ export function CampaignModal({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-200/50 flex items-center justify-center text-2xl shrink-0 shadow`}
+                      className={`royal-campaign-portrait w-12 h-12 rounded-xl bg-gradient-to-br ${avatar.bg} border border-amber-200/50 flex items-center justify-center text-2xl shrink-0 shadow`}
                     >
-                      <RoyalEmblem id={avatar.id} />
+                      <RoyalChampionArt name={boss.name} avatarId={avatar.id} bossId={boss.id} />
                     </div>
                     <div className="min-w-0">
                       <div className="text-[11px] font-display font-bold text-amber-300">
                         {boss.title} · {arenaName}
                       </div>
-                      <div className="font-display font-black text-sm sm:text-base text-[#FAF3E0] truncate">
+                      <div className="royal-champion-name font-display font-black text-sm sm:text-base text-[#FAF3E0] truncate">
                         {boss.name}
                       </div>
                       <div className="text-xs text-stone-300 mt-0.5">{boss.ruleLabel}</div>

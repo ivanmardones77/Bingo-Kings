@@ -1,0 +1,20 @@
+/* Painted character art: original aspect ratio, separate accessible live text. */
+.royal-champion-art{display:grid;place-items:center;position:relative;width:100%;height:100%;min-width:0;min-height:0;border-radius:inherit;overflow:hidden;background:radial-gradient(ellipse at 42% 25%,#615039,#1a1713);}
+.royal-champion-art img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;filter:none;border-radius:inherit;}
+.royal-champion-art[data-art]:not([data-art='emblem'])::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #e6ca9260,inset 0 0 12px #160e0860;}
+.royal-champion-art>.royal-emblem-icon{width:76%;height:76%;}
+.royal-campaign-portrait,.royal-rival-portrait,.royal-versus-portrait{background:linear-gradient(130deg,#d9bd85,#5b4330 45%,#ad9062);border:1px solid #9a7c51;border-radius:4px;padding:2px;box-shadow:0 4px 12px #0007;}
+.royal-campaign-portrait{width:clamp(82px,16vw,124px);height:auto;aspect-ratio:1;align-self:start;}
+.royal-campaign-row{min-width:0;}
+.royal-campaign-row .royal-champion-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2;color:#fff0d6;}
+.royal-rival-portrait{width:clamp(48px,5.4vw,82px);height:auto;aspect-ratio:1;}
+.royal-rival-portrait>span:not(.royal-champion-art){z-index:2;}
+[data-royal-view='matchmaking'] .royal-champions-versus{max-width:640px;}
+.royal-champions-versus .royal-duel-lineup{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(6px,2vw,20px);padding:clamp(8px,2vw,18px);}
+.royal-duel-lineup>div{min-width:0;}
+.royal-duel-lineup>div:first-child,.royal-duel-lineup>div:last-child{align-self:start;}
+.royal-duel-lineup .royal-versus-emblem,.royal-duel-lineup .royal-versus-portrait{width:100%;max-width:190px;height:auto;aspect-ratio:1;}
+.royal-duel-lineup .royal-versus-emblem>svg{width:65%;height:65%;}
+.royal-duel-lineup>div:first-child>div:nth-child(2),.royal-duel-lineup>div:last-child>div:nth-child(2){overflow-wrap:anywhere;line-height:1.2;}
+@media (max-width:639px){.royal-campaign-portrait{width:clamp(76px,24vw,110px);}.royal-rival-portrait{width:58px;}.royal-champions-versus>div:first-child{padding:18px 10px;}.royal-duel-lineup>div:nth-child(2){width:29px;height:29px;font-size:12px;}}
+@media (max-height:500px) and (orientation:landscape){.royal-duel-lineup .royal-versus-emblem,.royal-duel-lineup .royal-versus-portrait{max-width:130px;}.royal-champions-versus>div:first-child{padding:10px 14px;}}
