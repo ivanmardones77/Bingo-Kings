@@ -1,3 +1,4 @@
+import {commitTableGold,goldTotals,GoldCommit} from './cards/gold';
 import {CardBazaar} from './components/CardBazaar';
 import {cardProgress} from './cards/collection';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -197,7 +198,7 @@ export default function App() {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
 
   const [showCardBazaar,setShowCardBazaar]=useState(false);
-  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack' | 'poker'>('bingo');
+  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack' | 'poker'>(()=>profile.goldTable&&(!profile.goldTable.done||!profile.matchHistory?.some(m=>m.id===profile.goldTable?.id))?profile.goldTable.game:'bingo');
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -211,6 +212,7 @@ export default function App() {
   const [showClansModal, setShowClansModal] = useState(false);
 
   const enterGame = (discipline: DisciplineId) => {
+    if(discipline==='poker'&&profile.coins<10)return;
     soundEngine.startAmbientMusic();
     setLobbySection(discipline==='bingo'?'arena':'games');
     window.scrollTo(0,0);
@@ -2616,18 +2618,27 @@ export default function App() {
   const kingdomProgress = adventureSummary(profile);
   const nextCampaignBoss = nextAdventureNode(profile);
 
-  if(gameMode==='poker') return <PokerScreen profile={profile} onChange={updateProfile} onExit={home} onFinish={hand=>{
-    updateProfile(p=>{
-      if(p.matchHistory?.some(m=>m.id===hand.id))return p;
+  const commitGold:GoldCommit=(game,id,balance,opening,state,done)=>{
+    const next=commitTableGold(loadPlayerProfile(),game,id,balance,opening,state,done);
+    savePlayerProfile(next);setProfile(next);
+  };
+  if(gameMode==='poker') return <PokerScreen onGold={commitGold} profile={profile} onChange={updateProfile} onExit={home} onFinish={hand=>{
+    const fresh=loadPlayerProfile();
+    if(fresh.matchHistory?.some(m=>m.id===hand.id))return;
+    const p=fresh;
+    const shield=hand.spell==='shield'?Math.min(20,Math.floor(Math.max(0,-hand.net)/2)):0;
+    const net=hand.net+shield;
+    const next=(()=>{
       const won=hand.status==='win',draw=hand.status==='draw',streak=won?p.winStreak+1:0;
-      return {...p,cardCollection:cardProgress(p,won,getTodayDateString()),gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
-        stats:{...(p.stats||DEFAULT_PLAYER_STATS),bestWinStreak:Math.max(p.stats?.bestWinStreak||0,streak)},
-        matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Tres reinos · IA',arenaName:'Duelo de Reinos',playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
-        dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(won)},getTodayDateString())};
-    });
+      return {...p,coins:p.coins+shield,cardCollection:cardProgress(p,won,getTodayDateString()),gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(won),winStreak:streak,xp:p.xp+10,
+        stats:{...goldTotals({...p,stats:p.stats||DEFAULT_PLAYER_STATS},hand.seats[0].total,net),bestWinStreak:Math.max(p.stats?.bestWinStreak||0,streak)},
+        matchHistory:[{id:hand.id,playedAt:Date.now(),opponentName:'Tres reinos · IA',arenaName:'Duelo de Reinos',goldNet:net,goldStaked:hand.seats[0].total,playerScore:hand.net,rivalScore:-hand.net,won,draw,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
+        dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(won),spells_cast:Number(!!hand.spell)},getTodayDateString())};
+    })();savePlayerProfile(next);setProfile(next);syncProfileToServer(next);
   }}/>;
   if (gameMode === 'blackjack') {
-    return <BlackjackScreen profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={home} onFinish={(round, net, mode,end,bonus,stage) => {
+    return <BlackjackScreen onGold={commitGold} profile={profile} equipped={equippedRelicIds} onEquip={loadout=>updateProfile(p=>({...p,loadout}))} onExit={home} onFinish={(round, net, mode,end,bonus,stage) => {
+      const profile=loadPlayerProfile();
       if (profile.blackjack?.lastId === round.id || profile.matchHistory?.some(m => m.id === round.id)) return;
       const won = net > 0, draw = net === 0;
       const old = profile.blackjack;
@@ -2640,13 +2651,13 @@ export default function App() {
       const entry: MatchHistoryEntry = {
         id:round.id, playedAt:Date.now(), opponentName:court[stage]?.name??'Morgath',
         arenaName:stage>=0?'Conquista · '+court[stage].land:mode === 'duel' ? 'Blackjack · Duelo' : 'Blackjack Kings',
-        blackjackHands:totals.join(' / '), playerScore:totals[0], rivalScore:bjValue(round.dealerCards).total,
+        goldNet:net,goldStaked:round.hands.reduce((n,h)=>n+h.bet,0),blackjackHands:totals.join(' / '), playerScore:totals[0], rivalScore:bjValue(round.dealerCards).total,
         won, draw, bingosCount:0, perfects:0, wasPvp:false
       };
       const next: PlayerProfile = {
         ...profile, gamesPlayed:profile.gamesPlayed+1, wins:profile.wins+Number(won), winStreak:streak,
         xp:profile.xp+gain.xp,coins:profile.coins+gain.gold,
-        stats:{...stats,totalCoinsEarned:stats.totalCoinsEarned+gain.gold,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
+        stats:{...goldTotals(profile,round.hands.reduce((n,h)=>n+h.bet,0),net),totalCoinsEarned:stats.totalCoinsEarned+gain.gold+Math.max(0,net),bestWinStreak:Math.max(stats.bestWinStreak,streak)},
         relicLevels:prize.levels,freePowerTokens:profile.freePowerTokens+prize.tokens,
         blackjack:{cleared:prize.cleared,daily:gain.daily,casts:(old?.casts??0)+Number(!!round.spell),duelsWon:(old?.duelsWon??0)+Number(end==='won'),games:(old?.games??0)+1,wins:(old?.wins??0)+Number(won),draws:(old?.draws??0)+Number(draw),
           naturals:(old?.naturals??0)+Number(round.hands[0].status==='blackjack'),lastId:round.id},
@@ -2849,8 +2860,8 @@ export default function App() {
               {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
                 <h1 id="chooseGame">Elige tu juego</h1><button className="rkBazar" onClick={()=>setShowCardBazaar(true)}>♧ Bazar de barajas · Coleccionar y equipar</button>
                 <div className="kingChoices">
-                  <button type="button" className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
-                    <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>Duelo de Reinos · 4 jugadores</small><span className="kingGo">Jugar al póker →</span></span>
+                  <button type="button" disabled={profile.coins<10} title={profile.coins<10?'Necesitas 10 de oro para el ante':undefined} className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
+                    <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>4 reinos · Ante 10 oro</small><span className="kingGo">Jugar al póker →</span></span>
                   </button>
                   <button type="button" className="kingEntry bingoEntry" onClick={()=>enterGame('bingo')}>
                     <span className="kingArt"/><span className="kingText">

@@ -92,6 +92,7 @@ export interface DailyBlessing {
 
 export interface MatchHistoryEntry {
   blackjackHands?: string;
+  goldNet?:number;goldStaked?:number;
   id: string;
   playedAt: number;
   opponentName: string;
@@ -108,6 +109,7 @@ export interface MatchHistoryEntry {
 }
 
 export interface PlayerStats {
+  goldWagered?:number;goldWon?:number;goldLost?:number;
   totalPerfects: number;
   totalBingos: number;
   totalDaubs: number;
@@ -232,6 +234,8 @@ export interface DailyQuestsState {
 }
 
 export interface PlayerProfile {
+  goldTable?:{game:'poker'|'blackjack';id:string;balance:number;opening:number;state:unknown;done:boolean};
+  goldReceipts?:string[];
   cardCollection?: {owned?:string[];equipped?:string;hands?:number;date?:string;dailyWins?:number};
   clientId: string;
   name: string;

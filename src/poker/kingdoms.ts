@@ -1,7 +1,7 @@
 import {best,compare,deck,Card} from './engine';
 export const realms=['Tu reino','Bosque Esmeralda','Corona de Hierro','Corte Carmesí'];
 export type Seat={cards:Card[];stack:number;total:number;streetPaid:number;folded:boolean;action:string};
-export type Table={id:string;seats:Seat[];shoe:Card[];board:Card[];street:number;dealer:number;turn:number;pending:number[];target:number;pot:number;status:'play'|'win'|'loss'|'draw';net:number;message:string;log:string[];payout:number[]};
+export type Table={spell?:import('./powers').PokerSpell;id:string;seats:Seat[];shoe:Card[];board:Card[];street:number;dealer:number;turn:number;pending:number[];target:number;pot:number;status:'play'|'win'|'loss'|'draw';net:number;message:string;log:string[];payout:number[]};
 export function startTable(stacks=[1000,1000,1000,1000],dealer=0):Table{
  const shoe=deck();const seats=stacks.map(stack=>{const ante=Math.min(10,stack);return{cards:shoe.splice(0,2),stack:stack-ante,total:ante,streetPaid:0,folded:stack===0,action:stack===0?'Eliminado':'Ante '+ante}});
  const pending=Array.from({length:4},(_,i)=>(dealer+1+i)%4).filter(i=>!seats[i].folded&&seats[i].stack>0);
