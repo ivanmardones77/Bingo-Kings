@@ -91,6 +91,7 @@ export interface DailyBlessing {
 }
 
 export interface MatchHistoryEntry {
+  siegeLevel?:number;
   blackjackHands?: string;
   goldNet?:number;goldStaked?:number;
   id: string;
@@ -234,6 +235,8 @@ export interface DailyQuestsState {
 }
 
 export interface PlayerProfile {
+  siegeProgress?:{defense?:number[];catapult?:number[]};
+  siegeStats?:{defense:{games:number;wins:number};catapult:{games:number;wins:number}};
   goldTable?:{game:'poker'|'blackjack';id:string;balance:number;opening:number;state:unknown;done:boolean};
   goldReceipts?:string[];
   cardCollection?: {owned?:string[];equipped?:string;hands?:number;date?:string;dailyWins?:number};

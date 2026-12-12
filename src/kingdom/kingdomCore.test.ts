@@ -4,7 +4,7 @@ import { KINGDOM_DISCIPLINES, migrateLegacyProfileToKingdomSave } from './kingdo
 
 test('the kingdom menu exposes only disciplines with a playable game', () => {
   assert.deepEqual(KINGDOM_DISCIPLINES.map(({ id, availability }) => [id, availability]), [
-    ['bingo', 'available'], ['blackjack', 'available'], ['poker', 'available'],
+    ['bingo', 'available'], ['blackjack', 'available'], ['defense', 'available'], ['catapult', 'available'], ['poker', 'available'],
   ]);
 });
 
@@ -16,7 +16,7 @@ test('legacy Bingo progress can be projected into the shared contract without mu
   assert.equal(migrated.schemaVersion, 1);
   assert.equal(migrated.player, legacy);
   assert.deepEqual(migrated.disciplineStats, {
-    bingo: { gamesPlayed: 12, wins: 7 }, blackjack: { gamesPlayed: 0, wins: 0 }, poker: null,
+    bingo: { gamesPlayed: 12, wins: 7 }, blackjack: { gamesPlayed: 0, wins: 0 }, poker: null,defense:null,catapult:null,
   });
   assert.equal(migrated.player.coins, 950);
   assert.equal((migrated.player as unknown as { unknownField: { keep: boolean } }).unknownField.keep, true);

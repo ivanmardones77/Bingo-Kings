@@ -1,0 +1,18 @@
+export type DefenseKind='archer'|'cannon'|'mage';
+export const defenses={archer:{name:'Arquera',range:205,damage:20,rate:.8,cost:60},cannon:{name:'Cañón',range:165,damage:38,rate:1.9,cost:75},mage:{name:'Mago',range:190,damage:9,rate:1.1,cost:65}};
+export type Enemy={id:number;x:number;lane:number;hp:number;max:number;speed:number;armor:boolean;slow:number};
+export type Tower={kind:DefenseKind;upgrade?:'range'|'damage';cool:number};
+export type Defense={id:string;level:number;hp:number;supply:number;wave:number;time:number;spawn:number;remaining:number;active:boolean;enemies:Enemy[];towers:(Tower|null)[];commander:number;ability:number;kills:number;status:'play'|'win'|'loss';bolts:{x:number;y:number;tx:number;ty:number;life:number;color:string}[];casts:number};
+export const laneY=(i:number)=>140+i*120;
+export function newDefense(level=1):Defense{return{id:crypto.randomUUID(),level,hp:12,supply:210,wave:0,time:0,spawn:0,remaining:0,active:false,enemies:[],towers:Array(6).fill(null),commander:1,ability:0,kills:0,status:'play',bolts:[],casts:0}}
+export function waveHint(wave:number){return wave%3===0?'Blindados · Cañón o mago recomendado':wave%2===0?'Corredores · Frena con magia':'Infantería · Cobertura de los tres caminos'}
+export function build(d:Defense,slot:number,kind:DefenseKind){if(d.status!=='play'||slot<0||slot>=6||d.towers[slot]||d.supply<defenses[kind].cost)return false;d.towers[slot]={kind,cool:0};d.supply-=defenses[kind].cost;return true}
+export function upgrade(d:Defense,slot:number,kind:'range'|'damage'){const t=d.towers[slot];if(d.status!=='play'||!t||t.upgrade||d.supply<80)return false;t.upgrade=kind;d.supply-=80;return true}
+export function launchWave(d:Defense){if(d.status!=='play'||d.active||d.wave>=8)return false;d.wave++;d.remaining=6+d.wave*2;d.spawn=0;d.active=true;return true}
+export function volley(d:Defense){if(d.status!=='play'||d.ability>0||!d.active)return false;for(const e of d.enemies)if(e.lane===d.commander)e.hp-=65;d.ability=14;d.casts++;return true}
+export function defenseTick(d:Defense,dt:number){if(d.status!=='play')return;dt=Math.min(.05,Math.max(0,dt));d.time+=dt;d.ability=Math.max(0,d.ability-dt);d.bolts=d.bolts.filter(b=>(b.life-=dt)>0);
+ if(d.active&&d.remaining>0&&(d.spawn-=dt)<=0){const count=6+d.wave*2-d.remaining;const armor=d.wave%3===0,runner=d.wave%2===0;const hp=(armor?120:runner?48:68)*(1+(d.level-1)*.15+d.wave*.045);d.enemies.push({id:Math.round(d.time*10000),x:35,lane:(count+d.wave)%3,hp,max:hp,speed:runner?63:armor?26:36,armor,slow:0});d.remaining--;d.spawn=Math.max(.65,1.9-d.wave*.1)}
+ d.towers.forEach((t,i)=>{if(!t)return;t.cool-=dt;if(t.cool>0)return;const cfg=defenses[t.kind],lane=Math.floor(i/2),x=i%2?610:350,y=laneY(lane)-43,range=cfg.range+(t.upgrade==='range'?85:0);const candidates=d.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-x,laneY(e.lane)-y)<=range).sort((a,b)=>b.x-a.x);const target=candidates[0];if(!target)return;const damage=cfg.damage*(t.upgrade==='damage'?1.65:1)*(d.commander===lane?1.25:1);for(const e of d.enemies){if(e===target||t.kind==='cannon'&&Math.hypot(e.x-target.x,(e.lane-target.lane)*120)<75){e.hp-=damage*(e.armor&&t.kind==='archer'?.55:1);if(t.kind==='mage')e.slow=1.8}}d.bolts.push({x,y,tx:target.x,ty:laneY(target.lane),life:.22,color:t.kind==='mage'?'#9ae6ff':t.kind==='cannon'?'#ffbd68':'#ffedb7'});t.cool=cfg.rate});
+ for(const e of d.enemies){e.slow=Math.max(0,e.slow-dt);if(e.hp>0)e.x+=e.speed*(e.slow>0?.48:1)*dt}
+ d.enemies=d.enemies.filter(e=>{if(e.hp<=0){d.supply+=9;d.kills++;return false}if(e.x>=850){d.hp-=e.armor?2:1;return false}return true});if(d.hp<=0){d.hp=0;d.status='loss';return}if(d.active&&!d.remaining&&!d.enemies.length){d.active=false;d.supply+=45;if(d.wave===8)d.status='win'}
+}

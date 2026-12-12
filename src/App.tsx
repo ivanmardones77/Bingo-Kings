@@ -1,3 +1,4 @@
+import {SiegeScreen,SiegeResult} from './components/SiegeScreen';
 import {commitTableGold,goldTotals,GoldCommit} from './cards/gold';
 import {CardBazaar} from './components/CardBazaar';
 import {cardProgress} from './cards/collection';
@@ -198,7 +199,7 @@ export default function App() {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.isEnabled());
 
   const [showCardBazaar,setShowCardBazaar]=useState(false);
-  const [gameMode, setGameMode] = useState<'bingo' | 'blackjack' | 'poker'>(()=>profile.goldTable&&(!profile.goldTable.done||!profile.matchHistory?.some(m=>m.id===profile.goldTable?.id))?profile.goldTable.game:'bingo');
+  const [gameMode, setGameMode] = useState<DisciplineId>(()=>profile.goldTable&&(!profile.goldTable.done||!profile.matchHistory?.some(m=>m.id===profile.goldTable?.id))?profile.goldTable.game:'bingo');
 
   // Modals
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -2618,6 +2619,20 @@ export default function App() {
   const kingdomProgress = adventureSummary(profile);
   const nextCampaignBoss = nextAdventureNode(profile);
 
+  const finishSiege=(r:SiegeResult)=>{
+    const p=loadPlayerProfile();if(p.matchHistory?.some(m=>m.id===r.id))return;
+    const cleared=p.siegeProgress?.[r.game]||[],first=r.won&&!cleared.includes(r.level),gold=first?150:0;
+    const stats=p.stats||DEFAULT_PLAYER_STATS,streak=r.won?p.winStreak+1:0;
+    const records=p.siegeStats||{defense:{games:0,wins:0},catapult:{games:0,wins:0}};
+    const next:PlayerProfile={...p,coins:p.coins+gold,xp:p.xp+(first?75:r.won?10:5),gamesPlayed:p.gamesPlayed+1,wins:p.wins+Number(r.won),winStreak:streak,
+      stats:{...stats,totalCoinsEarned:stats.totalCoinsEarned+gold,bestWinStreak:Math.max(stats.bestWinStreak,streak)},
+      siegeProgress:{...p.siegeProgress,[r.game]:first?[...cleared,r.level]:cleared},
+      siegeStats:{...records,[r.game]:{games:records[r.game].games+1,wins:records[r.game].wins+Number(r.won)}},
+      matchHistory:[{id:r.id,playedAt:Date.now(),opponentName:'Ejército del asedio',siegeLevel:r.level,arenaName:(r.game==='defense'?'Asedio Real':'Catapulta del Rey')+' · Nivel '+r.level,playerScore:r.score,rivalScore:0,won:r.won,draw:false,bingosCount:0,perfects:0,wasPvp:false},...(p.matchHistory||[])].slice(0,12),
+      dailyQuests:advanceDailyQuests(p.dailyQuests,{matches_played:1,matches_won:Number(r.won),spells_cast:r.casts},getTodayDateString())};
+    savePlayerProfile(next);setProfile(next);syncProfileToServer(next);if(r.won)soundEngine.playVictory();else soundEngine.playDefeat();
+  };
+  if(gameMode==='defense'||gameMode==='catapult')return <SiegeScreen key={gameMode} game={gameMode} profile={profile} onExit={home} onFinish={finishSiege}/>;
   const commitGold:GoldCommit=(game,id,balance,opening,state,done)=>{
     const next=commitTableGold(loadPlayerProfile(),game,id,balance,opening,state,done);
     savePlayerProfile(next);setProfile(next);
@@ -2860,6 +2875,8 @@ export default function App() {
               {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
                 <h1 id="chooseGame">Elige tu juego</h1><button className="rkBazar" onClick={()=>setShowCardBazaar(true)}>♧ Bazar de barajas · Coleccionar y equipar</button>
                 <div className="kingChoices">
+                  <button type="button" className="kingEntry defenseEntry" onClick={()=>enterGame('defense')}><span className="kingArt"/><span className="kingText"><strong>Asedio Real</strong><small>3 caminos · Defiende tu fortaleza</small><span className="kingGo">Defender el reino →</span></span></button>
+                  <button type="button" className="kingEntry catapultEntry" onClick={()=>enterGame('catapult')}><span className="kingArt"/><span className="kingText"><strong>Catapulta del Rey</strong><small>Puntería · Derriba la fortaleza</small><span className="kingGo">Iniciar el asedio →</span></span></button>
                   <button type="button" disabled={profile.coins<10} title={profile.coins<10?'Necesitas 10 de oro para el ante':undefined} className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
                     <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>4 reinos · Ante 10 oro</small><span className="kingGo">Jugar al póker →</span></span>
                   </button>

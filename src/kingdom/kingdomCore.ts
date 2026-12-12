@@ -1,6 +1,6 @@
 import type { PlayerProfile } from '../types/game';
 
-export type DisciplineId = 'bingo' | 'blackjack' | 'poker';
+export type DisciplineId = 'bingo' | 'blackjack' | 'poker' | 'defense' | 'catapult';
 export type DisciplineAvailability = 'available' | 'coming-soon';
 
 export interface DisciplineDefinition {
@@ -14,6 +14,8 @@ export interface DisciplineDefinition {
 export const KINGDOM_DISCIPLINES: readonly DisciplineDefinition[] = [
   { id: 'bingo', title: 'BINGO KINGS', subtitle: 'Duelos, hechizos y velocidad mental', availability: 'available' },
   { id: 'blackjack', title: 'BLACKJACK KINGS', subtitle: 'Estrategia, valor y duelo contra el crupier', availability: 'available' },
+  { id: 'defense', title:'ASEDIO REAL',subtitle:'Tres caminos y una fortaleza',availability:'available' },
+  { id: 'catapult', title:'CATAPULTA DEL REY',subtitle:'Puntería y asedio',availability:'available' },
   { id: 'poker', title: 'POKER KINGS', subtitle: 'Texas Hold’em y estrategia', availability: 'available' },
 ] as const;
 
@@ -35,7 +37,7 @@ export function migrateLegacyProfileToKingdomSave(value: unknown): KingdomSaveV1
     disciplineStats: {
       bingo: { gamesPlayed: safeCount(player.gamesPlayed), wins: safeCount(player.wins) },
       blackjack: { gamesPlayed: 0, wins: 0 },
-      poker: null,
+      poker: null,defense:null,catapult:null,
     },
   };
 }
