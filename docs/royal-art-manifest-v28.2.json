@@ -1,0 +1,72 @@
+{
+  "version": "28.2",
+  "scope": "Visual consistency, no gameplay or economy changes",
+  "references": [
+    "src/assets/royal-collection/archer.webp",
+    "src/assets/bj26/hero.jpg"
+  ],
+  "palette": {
+    "gold": "#d9b778",
+    "paper": "#f0dfb8",
+    "ink": "#2a221b",
+    "moss": "#3b5d46",
+    "blue": "#334c69",
+    "burgundy": "#743e3c"
+  },
+  "lighting": "Warm upper-left amber key; restrained cold magic accents",
+  "materials": [
+    "Painted pigment",
+    "Worn ivory parchment",
+    "Aged brass",
+    "Rough oak",
+    "Sandstone",
+    "Matte cloth"
+  ],
+  "assets": [
+    {
+      "file": "src/assets/royal-collection/archer.webp",
+      "sha256": "906c18a8969d2f18b7c6e973ad8faedd2e255bc96fe382d9c045785071d9c974",
+      "status": "existing-canon",
+      "origin": "Existing game asset"
+    },
+    {
+      "file": "src/assets/bj26/hero.jpg",
+      "sha256": "730cec77e0c5cb023a49a63f067ed48b74e03089ce1dd12047012dff1048bfd1",
+      "status": "existing-canon",
+      "origin": "Existing game asset"
+    },
+    {
+      "file": "src/assets/poker27/duel.jpg",
+      "sha256": "d91dc7b7c365ccfb972859f668640f8c4ae49661c5d3c3ec4a4c3e52b150fc12",
+      "status": "existing-canon",
+      "origin": "Existing game asset"
+    },
+    {
+      "file": "src/assets/siege28/battlefield.jpg",
+      "sha256": "cb5d6037db50efa1e1be049ba321329cf3ae93d567a80483c549dd6a19818e40",
+      "status": "existing-canon",
+      "origin": "Existing game asset"
+    },
+    {
+      "file": "src/assets/royal-consistency/arcana.png",
+      "sha256": "4b18271e8b11a3ac6f57954dc28c530b0845fb63dee86f9a0b5fbd3901a4377c",
+      "status": "generated-integrated-candidate",
+      "origin": "Image generation with existing canon references"
+    },
+    {
+      "file": "src/assets/siege28/sprites/atlas.png",
+      "sha256": "77bef518e32d8d4da002d751309c2c0eb553e48de58da612d045eb5201fee23a",
+      "status": "generated-integrated-candidate",
+      "origin": "Image generation with existing canon references"
+    }
+  ],
+  "semantic_exceptions": [
+    "Numerals, letters, card suits and information diagrams remain exact UI content",
+    "Blue, green and red action signals retain their game meaning",
+    "Normal and marked Bingo numbers retain their existing sizes"
+  ],
+  "limitations": [
+    "Single enemy poses with displacement; no complete walk cycle",
+    "Existing art variants remain in source for rollback; legacy relic illustrations are no longer rendered by the three equipped-relic rows or forge"
+  ]
+}

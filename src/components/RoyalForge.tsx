@@ -1,3 +1,4 @@
+import {RoyalPaintedIcon} from './RoyalPaintedIcon';
 import React from 'react';
 import type { ActiveRelicBonuses, MythicRelicMeta, PlayerProfile, RelicId } from '../types/game';
 import { MAX_RELIC_LEVEL, MYTHIC_RELICS, getRelicLevel, getRelicStatsAtLevel, getRelicUpgradeCost } from '../utils/bingoEngine';
@@ -8,14 +9,9 @@ import { resolveCosmetics } from '../utils/cosmeticsModel';
 import { PlayerIdentityArt } from './RoyalPlayerCosmetics';
 import { RoyalEmblem } from './RoyalEmblem';
 
-// Drawn vector seals for the four relic families. No external fonts or images.
-function RelicArt({id}:{id:RelicId}) {
- const colors:Record<RelicId,[string,string,string]>={chalice:['#355c59','#c4b376','#a6ddd2'],crown:['#673b33','#d9af66','#eb8e65'],hourglass:['#3b475f','#d8be85','#d6e4dd'],phoenix:['#583d39','#dca86b','#f4be71']};
- const [ground,metal,light]=colors[id];
- return <svg className="rf-relic-art" viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="8" fill={ground} stroke="#aa8c58" strokeWidth="1.5"/><path d="M50 7 92 50 50 93 8 50Z" fill="none" stroke={metal} strokeOpacity=".45"/><circle cx="50" cy="50" r="37" fill="#16191d" stroke={metal} strokeDasharray="1 4"/><circle cx="50" cy="50" r="32" fill={ground} stroke={metal} strokeWidth="1.5"/>
- {id==='chalice'?<g stroke="#433325" strokeWidth="1.7" strokeLinejoin="round"><path d="M26 23H74L70 43Q66 60 54 62V74L66 79V84H34V79L46 74V62Q34 60 30 43Z" fill={metal}/><path d="M31 27H69L64 42Q61 52 50 54Q39 52 36 42Z" fill="#497c7c"/><path d="M29 32H20Q19 50 37 53M71 32H80Q81 50 63 53" fill="none" stroke={metal} strokeWidth="4"/><path d="m50 32 8 11-8 12-8-12Z" fill={light}/><path d="M35 26H65M42 79H58" stroke="#f1dba0"/></g>:id==='crown'?<g stroke="#493225" strokeWidth="1.6" strokeLinejoin="round"><path d="m19 31 16 15 15-24 15 24 16-15-9 37H28Z" fill={metal}/><path d="M27 67H73L70 77H30Z" fill="#8c663b"/><path d="m50 43 7 10-7 10-7-10Z" fill={light}/><circle cx="19" cy="29" r="4" fill={light}/><circle cx="50" cy="21" r="4" fill={light}/><circle cx="81" cy="29" r="4" fill={light}/><path d="M33 59H67M31 72H69" stroke="#f5d694"/></g>:id==='hourglass'?<g stroke={metal} strokeWidth="2.5"><path d="M33 24H67M33 76H67" strokeWidth="7"/><path d="M36 29Q36 42 48 50Q36 59 36 71H64Q64 59 52 50Q64 42 64 29Z" fill="#22383c"/><path d="M40 34H60Q57 43 50 48Q43 43 40 34Z M40 68Q43 59 50 54Q57 59 60 68Z" fill={light} stroke="none"/><path d="M31 24V76M69 24V76" fill="none" strokeWidth="3"/></g>:<g stroke="#55352c" strokeWidth="1.3" strokeLinejoin="round"><path d="M50 76Q27 67 22 42L34 50 25 27Q44 35 50 55Q56 35 75 27L66 50 78 42Q73 67 50 76Z" fill={metal}/><path d="M49 73 42 59 49 48 45 38 54 23 62 35 53 33 55 48 59 59Z" fill={light}/><path d="M28 42 43 61M72 42 57 61M33 55 44 66M67 55 56 66" fill="none" stroke="#f2d18a" strokeWidth="1.8"/></g>}
- <path d="M13 13H24M13 13V24M87 13H76M87 13V24M13 87H24M13 87V76M87 87H76M87 87V76" fill="none" stroke={metal} strokeWidth="2"/></svg>;
-}
+// The four relic families use the same painted atlas as gameplay.
+function RelicArt({id}:{id:RelicId}) {return <RoyalPaintedIcon id={id} className="rf-relic-art"/>;}
+
 const fmt=(n:number)=>Number.isFinite(n)?n.toLocaleString('es-ES'):'—';
 function Bonus({value}:{value:ActiveRelicBonuses}){
  const percent=(n:number)=>Math.round((n-1)*100);

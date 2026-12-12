@@ -55,6 +55,7 @@ export function BingoBall3D({
 
   return (
     <div
+      data-royal-letter={letter}
       data-royal-size={size}
       data-royal-active={animateDrop}
       data-royal-cursed={isCursed}

@@ -1,3 +1,5 @@
+import {SiegeSprite} from './components/SiegeSprite';
+import {RoyalPaintedIcon} from './components/RoyalPaintedIcon';
 import {SiegeScreen,SiegeResult} from './components/SiegeScreen';
 import {commitTableGold,goldTotals,GoldCommit} from './cards/gold';
 import {CardBazaar} from './components/CardBazaar';
@@ -2875,8 +2877,8 @@ export default function App() {
               {lobbySection==='games'&&<section className="kingGames" aria-labelledby="chooseGame">
                 <h1 id="chooseGame">Elige tu juego</h1><button className="rkBazar" onClick={()=>setShowCardBazaar(true)}>♧ Bazar de barajas · Coleccionar y equipar</button>
                 <div className="kingChoices">
-                  <button type="button" className="kingEntry defenseEntry" onClick={()=>enterGame('defense')}><span className="kingArt"/><span className="kingText"><strong>Asedio Real</strong><small>3 caminos · Defiende tu fortaleza</small><span className="kingGo">Defender el reino →</span></span></button>
-                  <button type="button" className="kingEntry catapultEntry" onClick={()=>enterGame('catapult')}><span className="kingArt"/><span className="kingText"><strong>Catapulta del Rey</strong><small>Puntería · Derriba la fortaleza</small><span className="kingGo">Iniciar el asedio →</span></span></button>
+                  <button type="button" className="kingEntry defenseEntry" onClick={()=>enterGame('defense')}><span className="kingArt"><SiegeSprite name="archerTower"/></span><span className="kingText"><strong>Asedio Real</strong><small>3 caminos · Defiende tu fortaleza</small><span className="kingGo">Defender el reino →</span></span></button>
+                  <button type="button" className="kingEntry catapultEntry" onClick={()=>enterGame('catapult')}><span className="kingArt"><SiegeSprite name="catapultLoaded"/></span><span className="kingText"><strong>Catapulta del Rey</strong><small>Puntería · Derriba la fortaleza</small><span className="kingGo">Iniciar el asedio →</span></span></button>
                   <button type="button" disabled={profile.coins<10} title={profile.coins<10?'Necesitas 10 de oro para el ante':undefined} className="kingEntry pokerEntry" onClick={()=>enterGame('poker')}>
                     <span className="kingArt"/><span className="kingText"><strong>Poker Kings</strong><small>4 reinos · Ante 10 oro</small><span className="kingGo">Jugar al póker →</span></span>
                   </button>
@@ -3588,12 +3590,7 @@ export default function App() {
                             title={`${relic.name}: ${relic.effectDesc}`}
                             className="w-6 h-6 sm:w-7 sm:h-7 rounded-md p-[1.5px] bg-gradient-to-b from-amber-200 to-amber-700 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
                           >
-                            <img
-                              src={GAME_ASSETS[relic.imageKey]}
-                              alt={relic.name}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full rounded-[4px] object-cover"
-                            />
+                            <RoyalPaintedIcon id={relic.id} className="w-full h-full rounded-[4px] object-cover"/>
                           </div>
                         );
                       })}
@@ -3982,13 +3979,7 @@ export default function App() {
                           const relic = MYTHIC_RELICS.find((r) => r.id === rId);
                           if (!relic) return null;
                           return (
-                            <img
-                              key={relic.id}
-                              src={GAME_ASSETS[relic.imageKey]}
-                              alt={relic.name}
-                              referrerPolicy="no-referrer"
-                              className="w-5 h-5 rounded object-cover border border-amber-300/60 shrink-0"
-                            />
+                            <RoyalPaintedIcon key={relic.id} id={relic.id} label={relic.name} className="w-5 h-5 rounded border border-amber-300/60 shrink-0"/>
                           );
                         })}
                         <span className="font-display font-bold text-amber-200 truncate">
@@ -4246,12 +4237,7 @@ export default function App() {
                             key={relic.id}
                             className="inline-flex items-center gap-1 rounded-lg bg-[#16121A] border border-amber-400/25 px-2 py-0.5 text-[11px] font-display font-bold text-amber-200"
                           >
-                            <img
-                              src={GAME_ASSETS[relic.imageKey]}
-                              alt={relic.name}
-                              referrerPolicy="no-referrer"
-                              className="w-4 h-4 rounded object-cover"
-                            />
+                            <RoyalPaintedIcon id={relic.id} className="w-4 h-4 rounded object-cover"/>
                             <span className="truncate max-w-[110px]">{relic.name}</span>
                           </span>
                         );

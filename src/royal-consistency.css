@@ -1,0 +1,68 @@
+/* Shared art direction. No positions, card dimensions or interaction rules. */
+:root{
+ --royal-gold:#d9b778;--royal-gold-light:#f3ddb1;--royal-gold-dark:#8c693d;
+ --royal-ink:#2a221b;--royal-paper:#f0dfb8;--royal-night:#15201c;
+ --royal-moss:#3b5d46;--royal-blue:#334c69;--royal-burgundy:#743e3c;
+ --royal-pigment:url('./assets/royal-painted/pigment.webp');
+ --royal-panel:linear-gradient(125deg,#2c322bec,#12201bf5),var(--royal-pigment);
+ --royal-button:linear-gradient(140deg,#4b4434e8,#252e27f5),var(--royal-pigment);
+ --royal-button-active:linear-gradient(135deg,#ebd1a0d9,#b58a4bd9),var(--royal-pigment);
+}
+.royal-painted-icon{display:inline-block;vertical-align:middle;overflow:hidden;flex-shrink:0;filter:drop-shadow(0 2px 2px #0006)}
+#root :is(.poker,.bjRoom,.siegeGame){color:var(--royal-gold-light);font-family:Georgia,'Times New Roman',serif}
+#root :is(.poker,.bjRoom,.siegeGame) header{background:linear-gradient(#1d251df0,#0c1511f2);border-bottom:1px solid #9a7e4f}
+#root :is(.poker,.bjRoom,.siegeGame) header :is(h1,strong){color:#f3dcaa;font-family:Georgia,'Times New Roman',serif;text-shadow:0 2px 4px #0009}
+#root :is(.poker,.bjRoom,.siegeGame,.cardBazaar,.royal-forge,.royal-player-profile) button,
+#root [data-royal-stage] :is(header button,.royal-lobby-tabs button,[data-royal-power],.royal-history button){
+ background:var(--royal-button);background-size:auto,240px 240px;border-color:#a88b58;border-radius:4px;color:#f0dfba;
+ box-shadow:inset 0 0 0 1px #e8cf8e23,0 2px 4px #0006;text-shadow:0 1px 2px #0008;font-family:Georgia,'Times New Roman',serif;
+}
+#root :is(.poker,.bjRoom,.siegeGame,.cardBazaar,.royal-forge,.royal-player-profile) button[aria-pressed=true],
+#root :is(.poker,.bjRoom,.siegeGame,.cardBazaar,.royal-forge) :is(.primary,.sgPrimary,.pkActions button:last-child),
+#root [data-royal-stage] :is(.royal-lobby-tabs button[aria-pressed=true],header button[aria-pressed=true]){
+ background:var(--royal-button-active);color:#322318;border-color:#dfc58e;text-shadow:0 1px #f6e8c270;box-shadow:inset 0 0 0 2px #93632c40,0 2px #553c24;
+}
+#root :is(.poker,.bjRoom,.siegeGame,.cardBazaar,.royal-forge,.royal-player-profile) button:disabled{opacity:.5;filter:saturate(.6);box-shadow:inset 0 0 0 1px #574e35;cursor:default}
+#root :is(.poker,.bjRoom,.siegeGame,.cardBazaar,.royal-forge,.royal-player-profile) button:focus-visible,
+#root [data-royal-stage] button:focus-visible{outline:2px solid #f3d9a1;outline-offset:3px}
+#root :is(.pkSeat,.pkResult,.pkHelp,.sgControls,.sgStats,.sgHelp article,.cardBazaar>section,.bazaarGrid article,.royal-forge .rf-relic-card){background:var(--royal-panel);background-size:auto,240px 240px;border-color:#9c8050;border-radius:6px;color:#efdfbb}
+#root .pkTurn{border-color:#e3c183;box-shadow:0 0 0 1px #e6cc98,inset 0 0 18px #ceb36b19}
+#root :is(.pkResult.win,.bjSignal.win){background:linear-gradient(125deg,#1d432f,#152c23);color:#d8ecc1;border-color:#80aa78}
+#root :is(.pkResult.loss,.bjSignal.loss){background:linear-gradient(125deg,#4e2a29,#2d1f1b);color:#efc6af;border-color:#b28270}
+#root .bjRoom .stand{background:linear-gradient(125deg,#613d35,#382823);color:#f6dcc0}
+#root .bjRoom .chip{border-radius:50%;background:#563c30;border-color:#bda16e}
+#root .bjRoom .chip:nth-child(2){background:#2c4560}#root .bjRoom .chip:nth-child(3){background:#2c513d}#root .bjRoom .chip:nth-child(4){background:#534458}
+#root .bjRoom .chip[aria-pressed=true]{background:var(--royal-button-active);color:#302316}
+#root .pkFour .pkTable{background:radial-gradient(ellipse,#203e31e0,#11251ded),url('./assets/bj26/felt.jpg') center/cover;border-color:#ad8d58}
+#root .royalPlayingCard{border-color:#c3a36a;box-shadow:0 4px 8px #0008,inset 0 0 0 1px #8e71494d}
+#root .royalPlayingCard.rpcSelected{outline-color:#f0d496;box-shadow:0 0 12px #ddb65b55,0 4px 8px #0008}
+#root [data-royal-stage] .royal-orb{--orb-paint:#334c69}
+#root [data-royal-stage] .royal-orb[data-royal-letter=I]{--orb-paint:#833e38}
+#root [data-royal-stage] .royal-orb[data-royal-letter=N]{--orb-paint:#355a43}
+#root [data-royal-stage] .royal-orb[data-royal-letter=G]{--orb-paint:#a7813b}
+#root [data-royal-stage] .royal-orb[data-royal-letter=O]{--orb-paint:#67506c}
+#root [data-royal-stage] .royal-orb[data-royal-cursed=true]{--orb-paint:#883a45}
+#root [data-royal-stage] .royal-orb-shell{background:radial-gradient(circle at 30% 25%,#f0dfba35,transparent 58%),linear-gradient(140deg,transparent,#100b076b),var(--orb-paint)!important;border-color:#cfad71;box-shadow:inset 0 -3px 8px #0007,inset 1px 1px 4px #fff0c72b,0 3px 7px #0008}
+#root [data-royal-stage] .royal-orb-shell>div[aria-hidden=true]{opacity:.25}
+#root [data-royal-stage] .royal-orb-medallion{background:linear-gradient(130deg,#f8ebd2b0,#d4bd87b0),var(--royal-pigment);border-color:#b28b4d;color:#292016}
+#root [data-royal-view=battle] .royal-card{--rp21-paper:#f7ecd5;--rp21-ink:#2b241b;--rp21-line:#a08b67}
+#root [data-royal-view=battle] .royal-card-frame{background:linear-gradient(125deg,#3b382e,#252d26)}
+#root [data-royal-view=battle] .royal-grid-bed{background:#61563f;border-color:#b69b68}
+#root [data-royal-stage] :is(.royal-hopper,.royal-mana-panel,.royal-hud)>div:first-child{background:var(--royal-panel);background-size:auto,240px 240px}
+#root .royal-forge .rf-relic-art{padding:7px;background:radial-gradient(#574d3240,#18201b);border:1px solid #a48a56;border-radius:5px}
+#root .pkPowers .royal-spell-art{padding:1px;filter:drop-shadow(0 2px 2px #0008)}
+#root .pkPowers button{border-color:#a99057!important;color:#efddb4!important;background:var(--royal-button)!important}
+#root .royal-lobby-tabs button small{color:inherit}
+#root .kingEntry{border-color:#c5a672;border-radius:6px;box-shadow:0 5px 16px #0008,inset 0 0 0 1px #e7d09a22}
+#root .kingGo,#root .rkBazar{background:var(--royal-button-active);border-color:#d6bb84;color:#302217;text-shadow:none;border-radius:4px}
+#root .defenseEntry .kingArt{background-image:url('./assets/siege28/battlefield.jpg');background-position:92% center}
+#root .catapultEntry .kingArt{background-image:url('./assets/siege28/battlefield.jpg');background-position:60% center}
+#root .sgStage{border-color:#b0935e}#root .sgControls .sgSprite{filter:drop-shadow(0 2px 2px #0006)}
+@media(prefers-reduced-motion:reduce){.royal-painted-icon{filter:none}}
+#root .royal-rival .royal-duel-balance>div:first-child{background:linear-gradient(90deg,#2c5e42,#82a478);box-shadow:none}
+#root .royal-rival .royal-duel-balance>div:last-child{background:linear-gradient(90deg,#a16e64,#6b3f3c);box-shadow:none}
+#root .royal-rival .royal-duel-balance{border-color:#957c52;background:#17201b;box-shadow:inset 0 1px 3px #0007}
+#root .defenseEntry .kingArt>.sgSprite{position:absolute;height:95%;width:48%;bottom:-1%;left:0;filter:drop-shadow(3px 4px 3px #0007);margin:0}
+#root .catapultEntry .kingArt>.sgSprite{position:absolute;height:90%;width:76%;bottom:0;left:8%;filter:drop-shadow(3px 4px 3px #0007);margin:0}
+#root .royal-profile-card>div{background:var(--royal-panel);background-size:auto,240px 240px;border-color:#a58a58}
+#root .royal-profile-card .rp-card-stats>div{background:#101b17b3;border-color:#796b4b}
